@@ -1,0 +1,264 @@
+"""Output runners and zones."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Sequence
+
+import pytest
+
+from light_controller.engine.audio import (
+    AudioPipeline,
+    LoudnessEvent,
+    MusicState,
+    ReplaySource,
+)
+from light_controller.engine.audio.stages import Loudness
+from light_controller.engine.color import Color
+from light_controller.engine.effects import Effect
+from light_controller.engine.frames import Frame
+from light_controller.engine.light import Light
+from light_controller.engine.outputs import OutputDriver, OutputRunner
+from light_controller.engine.zone import Zone
+
+from .driver_contract import DriverContract
+from .fakes import FakeDriver
+
+MS = 1000
+
+
+class TestFakeDriver(DriverContract):
+    """The shared driver checks, on the transport driver base."""
+
+    def make_driver(self) -> OutputDriver:
+        return FakeDriver(lights=3)
+
+
+class LevelEffect(Effect):
+    """Shows the loudness as red."""
+
+    def render(self, state: MusicState, lights: Sequence[Light]) -> Sequence[Color]:
+        return [Color(state.loudness.fast)] * len(lights)
+
+
+async def until(condition: Callable[[], object]) -> None:
+    async with asyncio.timeout(5):
+        while not condition():  # noqa: ASYNC110 - polls plain attributes
+            await asyncio.sleep(0.002)
+
+
+def _frame(timestamp_us: int, red: int) -> Frame:
+    return Frame(timestamp_us, (Color(red / 255),))
+
+
+def _zone(
+    source: ReplaySource, drivers: Sequence[OutputDriver], effect: Effect | None = None
+) -> Zone:
+    zone = Zone(
+        "test",
+        source=source,
+        pipeline=AudioPipeline([Loudness()]),
+        effect=effect or LevelEffect(),
+        drivers=drivers,
+        render_rate_hz=500.0,
+        stop_delay_s=0.05,
+    )
+    for runner in zone._runners:
+        runner._first_retry_s = 0.01
+    return zone
+
+
+async def test_runner_sends_frames_when_the_lights_need_them() -> None:
+    driver = FakeDriver(latency_us=20 * MS)
+    await driver.start()
+    runner = OutputRunner(driver)
+    for index in range(1, 5):
+        runner.offer(_frame(index * 20 * MS, index))
+    runner.tick(-1)
+    assert driver.transport.sent == []
+    runner.tick(0)
+    runner.tick(1)
+    assert [sent[0] for sent in driver.transport.sent] == [1]
+    # two frames came due since: only the newest one matters
+    runner.tick(45 * MS)
+    assert [sent[0] for sent in driver.transport.sent] == [1, 3]
+
+
+async def test_runner_keeps_the_average_rate() -> None:
+    driver = FakeDriver(max_rate_hz=25.0)
+    await driver.start()
+    runner = OutputRunner(driver)
+    for index in range(300):
+        now_us = index * 33_333
+        runner.offer(_frame(now_us, 1))
+        runner.tick(now_us)
+    assert 248 <= len(driver.transport.sent) <= 251
+
+
+async def test_runner_retries_a_failed_start() -> None:
+    driver = FakeDriver()
+    driver.transport.open_failures = 2
+    runner = OutputRunner(driver, first_retry_s=0.01)
+    runner.start()
+    await until(lambda: driver.is_ready)
+    await runner.stop()
+    assert not driver.is_ready
+
+
+async def test_runner_restarts_after_a_failed_send_without_spinning() -> None:
+    driver = FakeDriver()
+    runner = OutputRunner(driver, first_retry_s=0.05)
+    runner.start()
+    await until(lambda: driver.is_ready)
+    driver.transport.fail_sends = True
+    now_us = 0
+    async with asyncio.timeout(5):
+        for _ in range(100):
+            now_us += 10 * MS
+            runner.offer(_frame(now_us, 1))
+            runner.tick(now_us)
+            await asyncio.sleep(0.002)
+    assert 1 < driver.transport.opened <= 4
+    driver.transport.fail_sends = False
+    await until(lambda: driver.is_ready)
+    await runner.stop()
+
+
+async def test_mixed_outputs_show_the_same_moment_together() -> None:
+    source = ReplaySource([LoudnessEvent(0, 0.0), LoudnessEvent(500 * MS, 1.0)])
+    slow, fast = FakeDriver("slow", 2, latency_us=100 * MS), FakeDriver("fast", 1)
+    zone = _zone(source, [slow, fast])
+    assert [light.name for light in zone.lights] == ["slow 0", "slow 1", "fast 0"]
+    await slow.start()
+    await fast.start()
+    first_lit: dict[str, int] = {}
+    source._sink = zone
+    for now_us in range(0, 700 * MS, 10 * MS):
+        source.advance_to(now_us)
+        zone.tick(now_us)
+        for driver in (slow, fast):
+            if driver.transport.sent and driver.transport.sent[-1][0] > 0:
+                first_lit.setdefault(driver.name, now_us + driver.capabilities.latency_us)
+    assert first_lit == {"slow": 500 * MS, "fast": 500 * MS}
+    assert {len(sent) for sent in slow.transport.sent} == {6}
+    assert {len(sent) for sent in fast.transport.sent} == {3}
+
+
+async def test_a_dead_output_does_not_stop_the_others() -> None:
+    source = ReplaySource([LoudnessEvent(0, 0.5)])
+    dead, alive = FakeDriver("dead"), FakeDriver("alive")
+    dead.transport.open_failures = 1_000_000
+    zone = _zone(source, [dead, alive])
+    await zone.start()
+    for step in range(1, 10_000):
+        if alive.transport.sent:
+            break
+        source.advance_to(step * MS)
+        await asyncio.sleep(0.002)
+    assert alive.transport.sent
+    assert not dead.transport.sent
+    await zone.stop()
+
+
+async def test_zone_gives_the_lights_back_when_music_ends() -> None:
+    source = ReplaySource([])
+    driver = FakeDriver()
+    zone = _zone(source, [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    source.end()
+    active_after_end = zone.is_active
+    await until(lambda: driver.transport.closed)
+    assert active_after_end
+    assert not zone.is_active
+    zone.on_started()
+    await until(lambda: driver.transport.opened == 2)
+    await zone.stop()
+    assert not driver.is_ready
+
+
+async def test_a_next_track_keeps_the_lights() -> None:
+    source = ReplaySource([])
+    driver = FakeDriver()
+    zone = _zone(source, [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    source.end()
+    zone.on_started()
+    await asyncio.sleep(0.15)
+    assert (driver.transport.opened, driver.transport.closed) == (1, 0)
+    await zone.stop()
+
+
+async def test_stop_right_after_a_restart_waits_for_the_lights() -> None:
+    class SlowToClose(FakeDriver):
+        async def close(self) -> None:
+            await asyncio.sleep(0.05)
+            await super().close()
+
+    driver = SlowToClose()
+    zone = _zone(ReplaySource([]), [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    zone._end_session()
+    await asyncio.sleep(0)
+    zone.on_started()
+    await zone.stop()
+    assert not driver.is_ready
+    assert driver.transport.closed == 1
+
+
+async def test_restart_waits_until_the_lights_are_given_back() -> None:
+    log: list[str] = []
+
+    class Logged(FakeDriver):
+        async def start(self) -> None:
+            log.append("start")
+            await super().start()
+
+        async def close(self) -> None:
+            log.append("closing")
+            # like a real light: the stream ends first, restoring the lamp takes longer
+            await super().close()
+            await asyncio.sleep(0.05)
+            log.append("closed")
+
+    driver = Logged()
+    zone = _zone(ReplaySource([]), [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    zone._end_session()
+    await until(lambda: "closing" in log)
+    zone.on_started()
+    await until(lambda: log.count("start") == 2)
+    assert log == ["start", "closing", "closed", "start"]
+    await zone.stop()
+
+
+async def test_a_failing_effect_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
+    class Broken(Effect):
+        def render(self, state: MusicState, lights: Sequence[Light]) -> Sequence[Color]:
+            return []
+
+    zone = _zone(ReplaySource([]), [FakeDriver()], Broken())
+    for now_us in range(5):
+        zone.tick(now_us)
+    assert caplog.text.count("failed to render") == 1
+    zone.effect = LevelEffect()
+    zone.tick(10)
+    zone.effect = Broken()
+    zone.tick(11)
+    assert caplog.text.count("failed to render") == 2
+
+
+async def test_seek_forgets_the_music_before_it() -> None:
+    source = ReplaySource([LoudnessEvent(0, 1.0)])
+    driver = FakeDriver()
+    await driver.start()
+    zone = _zone(source, [driver])
+    source._sink = zone
+    source.advance_to(0)
+    zone.tick(0)
+    zone.on_cleared()
+    zone.tick(10 * MS)
+    assert [sent[0] for sent in driver.transport.sent] == [255, 0]
