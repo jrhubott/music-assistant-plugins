@@ -6,10 +6,14 @@ touch it. The README explains the design.
 - `light_controller/engine/` may import the standard library, the packages in `SERVER_PACKAGES` of
   `tests/test_boundaries.py`, and itself with relative imports.
   Code that needs Music Assistant or Sendspin belongs in `light_controller/adapters/`.
+- `light_controller/drivers/` may also import the packages in `PROVIDER_PACKAGES`, always at the
+  version that the provider of the server asks for.
 - Shared packages such as NumPy always come from the server: never pin or require them here. To use
   another one in the engine, add it to `SERVER_PACKAGES`; every supported server must ship it.
 - Prefer small interfaces and composition. A zone must never check which protocol a driver speaks.
-- Every output driver must pass the shared checks in `tests/driver_contract.py`.
+- Every output driver must pass the shared checks in `tests/driver_contract.py`, and be tested
+  against a simulated device.
+- Tests never contact real lights. ZHA's network settings hold the network key: never log them.
 - Times are integer microseconds on the clock of the audio source; levels are 0.0 to 1.0.
 - An effect sees the music only through `MusicState`. Use `heard` for every event since the last
   frame and `ahead` for what is still to come.

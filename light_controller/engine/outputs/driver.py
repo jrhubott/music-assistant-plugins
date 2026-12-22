@@ -55,7 +55,10 @@ class OutputDriver(ABC):
     @abstractmethod
     async def start(self) -> None:
         """
-        Take the lights over; may be called again after a failure or a close.
+        Take the lights over; does nothing when they are.
+
+        May return before the driver is ready when it has to wait, such as for lights that are in
+        use. Until it is ready, and whenever it stops being ready, this is called again.
 
         :raises Exception: When it did not work; the caller closes the driver and tries again.
         """

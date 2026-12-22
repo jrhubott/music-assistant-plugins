@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 import pytest
 
@@ -22,7 +22,7 @@ from light_controller.engine.outputs import OutputDriver, OutputRunner
 from light_controller.engine.zone import Zone
 
 from .driver_contract import DriverContract
-from .fakes import FakeDriver
+from .fakes import FakeDriver, until
 
 MS = 1000
 
@@ -39,12 +39,6 @@ class LevelEffect(Effect):
 
     def render(self, state: MusicState, lights: Sequence[Light]) -> Sequence[Color]:
         return [Color(state.loudness.fast)] * len(lights)
-
-
-async def until(condition: Callable[[], object]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():  # noqa: ASYNC110 - polls plain attributes
-            await asyncio.sleep(0.002)
 
 
 def _frame(timestamp_us: int, red: int) -> Frame:
@@ -103,6 +97,34 @@ async def test_runner_retries_a_failed_start() -> None:
     await until(lambda: driver.is_ready)
     await runner.stop()
     assert not driver.is_ready
+
+
+async def test_runner_logs_a_lasting_problem_once(caplog: pytest.LogCaptureFixture) -> None:
+    driver = FakeDriver()
+    driver.transport.open_failures = 3
+    runner = OutputRunner(driver, first_retry_s=0.001)
+    runner.start()
+    await until(lambda: driver.is_ready)
+    await runner.stop()
+    assert len(caplog.records) == 1
+
+
+async def test_waiting_is_no_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    driver = FakeDriver()
+    calls = 0
+
+    async def open_later() -> None:
+        nonlocal calls
+        calls += 1
+        driver.transport._open = calls == 10
+
+    monkeypatch.setattr(driver.transport, "open", open_later)
+    runner = OutputRunner(driver, first_retry_s=0.01)
+    runner.start()
+    # waits that doubled would take ten seconds
+    await until(lambda: driver.is_ready)
+    assert driver.transport.closed == 0
+    await runner.stop()
 
 
 async def test_runner_restarts_after_a_failed_send_without_spinning() -> None:

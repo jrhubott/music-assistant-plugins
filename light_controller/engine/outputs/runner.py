@@ -37,6 +37,8 @@ class OutputRunner:
         self._next_send_us: int | None = None
         self._failed = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        # the last start problem, so that a lasting one is logged only once
+        self._problem: str | None = None
 
     def start(self) -> None:
         """Start the driver in the background."""
@@ -100,12 +102,17 @@ class OutputRunner:
         while True:
             if not self.driver.is_ready and not self._failed.is_set():
                 await self._start_driver()
+            if self.driver.is_ready:
+                self._problem = None
             if self.driver.is_ready and not await self._fails_within(_CHECK_INTERVAL_S):
                 retry_s = self._first_retry_s
                 continue
-            if self._failed.is_set():
-                await self._close()
-                self._failed.clear()
+            if not self._failed.is_set():
+                # the driver waits for something, which is no failure
+                await asyncio.sleep(self._first_retry_s)
+                continue
+            await self._close()
+            self._failed.clear()
             await asyncio.sleep(retry_s)
             retry_s = min(retry_s * 2, _LONGEST_RETRY_S)
 
@@ -114,7 +121,10 @@ class OutputRunner:
         try:
             await self.driver.start()
         except Exception as err:  # noqa: BLE001 - a driver may fail in any way
-            LOGGER.warning("Output '%s' did not start: %s", self.driver.name, err)
+            problem = f"{type(err).__name__}: {err}"
+            if problem != self._problem:
+                LOGGER.warning("Output '%s' did not start: %s", self.driver.name, problem)
+            self._problem = problem
             self._failed.set()
 
     async def _fails_within(self, timeout_s: float) -> bool:

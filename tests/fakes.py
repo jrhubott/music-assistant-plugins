@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Callable, Sequence
 
 from light_controller.engine.color import Color
 from light_controller.engine.light import Light
@@ -12,6 +13,13 @@ from light_controller.engine.outputs import (
     Transport,
     TransportDriver,
 )
+
+
+async def until(condition: Callable[[], object]) -> None:
+    """Wait until a condition holds."""
+    async with asyncio.timeout(5):
+        while not condition():  # noqa: ASYNC110 - polls plain attributes
+            await asyncio.sleep(0.002)
 
 
 class FakeTransport(Transport[bytes]):
