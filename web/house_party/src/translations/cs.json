@@ -1,0 +1,18 @@
+{
+  "album": "Album",
+  "artist": "Umělec",
+  "artists": "Umělci",
+  "back": "Zpět",
+  "cancel": "Zrušit",
+  "close": "Zavřít",
+  "library": "Knihovna",
+  "loading": "Data se načítají ze serveru.",
+  "login.reconnecting": "Obnovení spojení",
+  "lyrics_will_appear_soon": "Text se zobrazí, jakmile píseň začne...",
+  "no_content": "Nebyly nalezeny žádné položky.",
+  "search": "Vyhledávání",
+  "settings.theme.label": "Téma",
+  "track": "Skladba",
+  "tracks": "Skladby",
+  "type_to_search": "Pro vyhledávání zadejte sem..."
+}

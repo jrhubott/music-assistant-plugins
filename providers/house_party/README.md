@@ -1,0 +1,37 @@
+# House Party
+
+Guests scan a QR code and request songs from their phone. A screen in the room shows the queue, the
+lyrics and what the guests send. It grew out of the Party plugin of
+[Music Assistant](https://music-assistant.io) and brings its own pages, so it does not need any
+changes to the app.
+
+**Status:** early development.
+
+## Use
+
+Add House Party under Settings. If Party is set up, the first start copies its settings and then
+switches Party off. Party keeps its own settings and can be switched on again.
+
+- **Party screen:** open "House Party screen" in the menu of Music Assistant.
+- **TV or tablet:** create a TV link in the settings and open it in the browser on that screen. It
+  keeps working until you revoke it. Anyone who has the link can see the screen.
+- **Guests:** switch on guest access. The party screen then shows the QR code, and a second one for
+  the guest Wi-Fi when you fill that in. Switching guest access off ends the party.
+- **Hosts:** set a host PIN of at least 6 characters. Whoever enters it on the guest page can control
+  the music, remove requests and block devices.
+
+After moving from Party, guests have to scan the new QR code and each TV needs a new link.
+
+When Music Assistant is behind a reverse proxy, guests need `/house_party`, `/ws`, `/imageproxy` and,
+to listen in on their phone, `/sendspin`.
+
+The party screen cannot be cast from the app and has no visualizer. Guest access is switched in the
+settings, not on the screen.
+
+## Design
+
+- `provider.py` holds the party itself and the `house_party/...` commands.
+- `migration.py` takes over from Party, once.
+- `links.py` makes the guest link, the TV link and the one-time link of the menu.
+- `web.py` serves the pages in `web/`.
+- `web/` is built from `web/house_party/` in the repository: never edit it by hand.

@@ -1,0 +1,19 @@
+{
+  "type": "plugin",
+  "domain": "house_party",
+  "stage": "alpha",
+  "name": "House Party",
+  "description": "Guests request songs from their phone, and a screen shows the queue, the lyrics and the reactions.",
+  "codeowners": ["@jrhubott"],
+  "provides": ["fun"],
+  "multi_instance": false,
+  "builtin": false,
+  "icon": "party-popper",
+  "requirements": [],
+  "documentation": "https://github.com/jrhubott/music-assistant-plugins/blob/main/providers/house_party/README.md",
+  "page": {
+    "label": "House Party screen",
+    "scope": "players.control",
+    "icon": "mdi-party-popper"
+  }
+}

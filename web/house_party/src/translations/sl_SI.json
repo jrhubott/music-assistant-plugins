@@ -1,0 +1,16 @@
+{
+  "album": "Album",
+  "artist": "Izvajalec",
+  "artists": "Izvajalci",
+  "back": "Nazaj",
+  "cancel": "Prekliči",
+  "close": "Zapri",
+  "library": "Knjižnica",
+  "loading": "Podatki se pridobivajo iz strežnika.",
+  "no_content": "Ni najdenih elementov.",
+  "search": "Iskanje",
+  "settings.theme.label": "Tema",
+  "track": "Skladba",
+  "tracks": "Skladbe",
+  "type_to_search": "Za iskanje vpišite tukaj..."
+}

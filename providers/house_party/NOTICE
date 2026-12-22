@@ -1,0 +1,12 @@
+House Party
+
+This plugin contains code first written for the Music Assistant server and frontend, and for forks
+of them, licensed under the Apache License 2.0:
+
+- provider.py, from the Party plugin of https://github.com/music-assistant/server
+- the pages in web/, from https://github.com/music-assistant/frontend
+
+The pictures of the reactions come from Noto Emoji, Copyright 2013 Google, Inc., licensed under the
+Apache License 2.0.
+
+web/licenses.md lists the packages that are built into the pages, with their licenses.

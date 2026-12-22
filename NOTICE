@@ -2,6 +2,9 @@ Music Assistant plugins
 
 providers/light_controller/NOTICE tells which files of that plugin contain code of others.
 
+providers/house_party/NOTICE does the same for House Party, whose pages are built from
+web/house_party/.
+
 tests/light_controller/hue_plugin_frames.npz holds output of the same code.
 
 tests/light_controller/fake_ziggurat.py comes from

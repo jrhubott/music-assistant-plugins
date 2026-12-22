@@ -1,0 +1,18 @@
+{
+  "album": "Álbum",
+  "artist": "Artista",
+  "artists": "Artistas",
+  "back": "Voltar",
+  "cancel": "Cancelar",
+  "clear": "Limpar",
+  "close": "Fechar",
+  "library": "Biblioteca",
+  "loading": "Os dados estão sendo recuperados do servidor.",
+  "lyrics_will_appear_soon": "A letra aparecerá quando a música começar...",
+  "no_content": "Nenhum item encontrado.",
+  "search": "Busca",
+  "settings.theme.label": "Tema",
+  "track": "Faixa",
+  "tracks": "Faixas",
+  "type_to_search": "Digite aqui para buscar..."
+}
