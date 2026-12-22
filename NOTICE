@@ -1,0 +1,5 @@
+Light Controller
+
+light_controller/engine/audio/song.py and light_controller/adapters/songs.py contain code first
+written for a fork of the Music Assistant server (https://github.com/music-assistant/server),
+licensed under the Apache License 2.0.

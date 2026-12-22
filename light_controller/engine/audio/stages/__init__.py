@@ -5,6 +5,7 @@ from .dominant_frequency import DominantFrequency
 from .loudness import Loudness
 from .onset import Onset
 from .palette import Palette
+from .song_structure import SongStructure
 from .spectrum import Spectrum, mel_band_centers
 
 __all__ = [
@@ -13,6 +14,7 @@ __all__ = [
     "Loudness",
     "Onset",
     "Palette",
+    "SongStructure",
     "Spectrum",
     "mel_band_centers",
 ]

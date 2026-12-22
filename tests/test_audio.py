@@ -12,15 +12,18 @@ from light_controller.engine.audio import (
     MusicState,
     OnsetEvent,
     PaletteEvent,
+    SongEvent,
     SpectrumEvent,
 )
 from light_controller.engine.audio.smoothing import Smoother
+from light_controller.engine.audio.song import SongAnalysis, SongMap, build_song_map
 from light_controller.engine.audio.stages import (
     BeatClock,
     DominantFrequency,
     Loudness,
     Onset,
     Palette,
+    SongStructure,
     Spectrum,
     mel_band_centers,
 )
@@ -55,7 +58,6 @@ def test_seek_keeps_the_palette_and_drops_the_rest() -> None:
     pipeline = AudioPipeline([Loudness(), Palette(), BeatClock()])
     red = Color(1.0)
     pipeline.push(PaletteEvent(0, {"primary": red}))
-    pipeline.push(PaletteEvent(5 * S, {"accent": red}))
     pipeline.push(LoudnessEvent(0, 0.5))
     pipeline.push(LoudnessEvent(5 * S, 0.9))
     for index in range(20):
@@ -65,7 +67,7 @@ def test_seek_keeps_the_palette_and_drops_the_rest() -> None:
     state = pipeline.state_at(6 * S)
     assert state.loudness.fast == 0.0
     assert not state.beat.locked
-    assert state.palette.colors == {"primary": red, "accent": red}
+    assert state.palette.colors == {"primary": red}
 
 
 def test_clear_type_only_touches_that_type() -> None:
@@ -199,9 +201,65 @@ def test_beat_clock_keeps_the_bar_over_a_long_track() -> None:
     assert len(clock._times) < 100
 
 
-def test_palette_merges_updates() -> None:
+def test_palette_waits_for_its_moment() -> None:
     stage = Palette()
-    red, blue = Color(1.0), Color(blue=1.0)
-    stage.consume(PaletteEvent(0, {"primary": red, "accent": red}))
-    stage.consume(PaletteEvent(1, {"primary": blue, "accent": None}))
-    assert stage.snapshot(1).colors == {"primary": blue}
+    red, blue = {"primary": Color(1.0)}, {"primary": Color(blue=1.0)}
+    stage.consume(PaletteEvent(0, red))
+    stage.consume(PaletteEvent(10, blue))
+    assert stage.snapshot(9).colors == red
+    assert stage.snapshot(10).colors == blue
+
+
+def test_a_new_palette_cancels_a_scheduled_one() -> None:
+    stage = Palette()
+    red, blue = {"primary": Color(1.0)}, {"primary": Color(blue=1.0)}
+    stage.consume(PaletteEvent(10, red))
+    stage.consume(PaletteEvent(5, blue))
+    assert stage.snapshot(20).colors == blue
+
+
+def _song() -> SongMap:
+    # 32 bars of 2 seconds: loud, then a breakdown from 32 s, then a drop at 48 s
+    bars = [index * 2.0 for index in range(32)]
+    energy = [0.8] * 32 + [0.1] * 16 + [1.0] * 16
+    song = build_song_map(
+        SongAnalysis(
+            duration=64.0,
+            downbeats=bars,
+            rms_energy=energy,
+            vocal_activity=[0.0] * 10 + [1.0] * 10 + [0.0] * 44,
+            genres=frozenset({"Techno"}),
+        )
+    )
+    assert song is not None
+    return song
+
+
+def test_song_structure_knows_where_the_song_is() -> None:
+    pipeline = AudioPipeline([SongStructure()])
+    assert not pipeline.state_at(0).song.known
+    # the song started before the lights joined
+    pipeline.push(SongEvent(-4 * S, _song()))
+    singing = pipeline.state_at(10 * S).song
+    assert singing.position_s == pytest.approx(14.0)
+    assert singing.vocals
+    assert singing.drop_in_s == pytest.approx(34.0)
+    assert not singing.building
+    quiet = pipeline.state_at(43 * S).song
+    assert quiet.section == "breakdown"
+    assert quiet.building
+    assert quiet.drop_impact == 1.0
+    after = pipeline.state_at(50 * S).song
+    assert after.section == "peak"
+    assert after.drop_in_s is None
+
+
+def test_song_structure_ends_with_the_song() -> None:
+    pipeline = AudioPipeline([SongStructure()])
+    pipeline.push(SongEvent(0, _song()))
+    assert pipeline.state_at(63 * S).song.known
+    assert not pipeline.state_at(70 * S).song.known
+
+
+def test_a_song_with_too_little_analysis_has_no_map() -> None:
+    assert build_song_map(SongAnalysis(duration=60.0, downbeats=[0.0, 2.0])) is None

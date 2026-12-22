@@ -7,11 +7,12 @@ from .events import (
     LoudnessEvent,
     OnsetEvent,
     PaletteEvent,
+    SongEvent,
     SpectrumEvent,
 )
 from .pipeline import AudioPipeline
 from .replay import ReplaySource
-from .source import AudioSource, FeatureSink
+from .source import AudioSource, FeatureSink, SourceUnavailableError
 from .stage import AnalysisStage
 from .state import MusicState
 
@@ -28,5 +29,7 @@ __all__ = [
     "OnsetEvent",
     "PaletteEvent",
     "ReplaySource",
+    "SongEvent",
+    "SourceUnavailableError",
     "SpectrumEvent",
 ]

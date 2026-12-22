@@ -2,30 +2,35 @@
 
 from __future__ import annotations
 
-from ...color import Color
 from ..events import PaletteEvent
 from ..stage import AnalysisStage
 from ..state import PaletteState
 
 
 class Palette(AnalysisStage[PaletteEvent, PaletteState]):
-    """Holds the latest cover colors."""
+    """Holds the cover colors, and the ones that take over from them."""
 
     event_type = PaletteEvent
 
     def __init__(self) -> None:
         """Initialize the stage."""
-        self._colors: dict[str, Color] = {}
+        self._current = PaletteState()
+        self._planned: list[PaletteEvent] = []
 
     def consume(self, event: PaletteEvent) -> None:
-        """Merge an update into the colors."""
-        merged = {**self._colors, **event.colors}
-        self._colors = {name: color for name, color in merged.items() if color is not None}
+        """Plan new colors, in place of any planned for the same time or later."""
+        self._planned = [
+            planned for planned in self._planned if planned.timestamp_us < event.timestamp_us
+        ]
+        self._planned.append(event)
 
     def snapshot(self, now_us: int) -> PaletteState:
         """Return the colors."""
-        return PaletteState(colors=self._colors)
+        while self._planned and self._planned[0].timestamp_us <= now_us:
+            self._current = PaletteState(colors=dict(self._planned.pop(0).colors))
+        return self._current
 
     def reset(self) -> None:
-        """Forget the colors."""
-        self._colors = {}
+        """Forget all colors."""
+        self._current = PaletteState()
+        self._planned = []

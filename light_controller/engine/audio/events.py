@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ..color import Color
+from .song import SongMap
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,8 +67,22 @@ class BeatEvent(FeatureEvent):
 
 @dataclass(frozen=True, slots=True)
 class PaletteEvent(FeatureEvent):
-    """New cover colors by name; None removes a color, a name left out keeps its color."""
+    """
+    The cover colors by name, valid from the timestamp on.
 
+    Replaces the colors before it, and any that were to take over at its timestamp or later.
+    """
+
+    on_arrival: ClassVar[bool] = True
     survives_seek: ClassVar[bool] = True
 
-    colors: Mapping[str, Color | None]
+    colors: Mapping[str, Color]
+
+
+@dataclass(frozen=True, slots=True)
+class SongEvent(FeatureEvent):
+    """The map of the song that plays; the timestamp is when its position zero is or was heard."""
+
+    on_arrival: ClassVar[bool] = True
+
+    song: SongMap

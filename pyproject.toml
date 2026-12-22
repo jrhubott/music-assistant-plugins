@@ -12,14 +12,41 @@ dev = [
   "mypy==2.3.0",
   "pre-commit==4.6.2",
   "pytest==9.1.1",
-  "pytest-asyncio>=1.2",
+  "pytest-aiohttp==1.1.1",
   "pytest-timeout==2.4.0",
   "ruff==0.16.5",
+]
+# The server versions the plugin supports, only one per environment. They also bring the packages
+# the plugin shares with the server, such as NumPy, so that it always uses the server's version.
+# The Sendspin requirements come from music_assistant/providers/sendspin/manifest.json.
+server-stable = [
+  "music-assistant @ git+https://github.com/music-assistant/server@2.11.1",
+  "aiosendspin[server]==14.0.0",
+  "av==19.0.2",
+  "soxr==1.1.0",
+]
+server-dev = [
+  "music-assistant @ git+https://github.com/music-assistant/server@2.12.0.dev2026122203",
+  "aiosendspin[server]==14.0.0",
+  "av==19.0.2",
+  "soxr==1.1.0",
 ]
 
 [tool.uv]
 # Music Assistant loads the provider from its folder; it is never installed as a package
 package = false
+default-groups = ["dev", "server-stable"]
+conflicts = [[{group = "server-stable"}, {group = "server-dev"}]]
+
+[[tool.uv.index]]
+explicit = true
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+
+# the server takes torch from the CPU index
+[tool.uv.sources]
+torch = {index = "pytorch-cpu"}
+torchaudio = {index = "pytorch-cpu"}
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

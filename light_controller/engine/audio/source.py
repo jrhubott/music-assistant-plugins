@@ -8,6 +8,10 @@ from typing import Protocol
 from .events import FeatureEvent
 
 
+class SourceUnavailableError(Exception):
+    """The audio source can not report now."""
+
+
 class FeatureSink(Protocol):
     """Receives what an audio source reports; called from the event loop and never blocks."""
 
@@ -45,6 +49,7 @@ class AudioSource(ABC):
         Start reporting.
 
         :param sink: What to report to.
+        :raises SourceUnavailableError: When the source can not report now.
         """
 
     @abstractmethod

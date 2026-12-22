@@ -88,6 +88,33 @@ class PaletteState(StatePart):
     colors: dict[str, Color] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class SongState(StatePart):
+    """
+    The place in the song, for songs that were analyzed as a whole.
+
+    :param known: Whether the song was analyzed; the rest keeps its defaults when not.
+    :param position_s: Seconds since the start of the song.
+    :param style: The light show that suits the song: chill, groove, club or rave.
+    :param section: What this part is: breakdown, calm, groove or peak.
+    :param level: How loud the section is against the loudest one, 0.0 to 1.0.
+    :param vocals: Whether someone sings.
+    :param drop_in_s: Seconds until the next drop, None when there is none left.
+    :param drop_impact: Size of that drop against the biggest one, 0.0 to 1.0.
+    :param building: Whether the music builds up to that drop now.
+    """
+
+    known: bool = False
+    position_s: float = 0.0
+    style: str = ""
+    section: str = ""
+    level: float = 0.0
+    vocals: bool = False
+    drop_in_s: float | None = None
+    drop_impact: float = 0.0
+    building: bool = False
+
+
 class MusicState:
     """A read-only snapshot of the music, made of the parts the analysis stages provide."""
 
@@ -141,3 +168,8 @@ class MusicState:
     def palette(self) -> PaletteState:
         """Return the cover colors."""
         return self.part(PaletteState)
+
+    @property
+    def song(self) -> SongState:
+        """Return the place in the song."""
+        return self.part(SongState)
