@@ -21,7 +21,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from music_assistant import testing  # noqa: E402
-from tests.fake_hue_bridge import FakeHueBridge  # noqa: E402
+from tests.light_controller.fake_hue_bridge import FakeHueBridge  # noqa: E402
 
 PORT = 8195
 
