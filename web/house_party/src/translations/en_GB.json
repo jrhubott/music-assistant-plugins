@@ -1,0 +1,17 @@
+{
+  "album": "Album",
+  "artist": "Artist",
+  "artists": "Artists",
+  "back": "Back",
+  "cancel": "Cancel",
+  "close": "Close",
+  "library": "Library",
+  "loading": "Data is being retrieved from the server.",
+  "lyrics_will_appear_soon": "Lyrics will appear when the song begins...",
+  "no_content": "No items found.",
+  "search": "Search",
+  "settings.theme.label": "Theme",
+  "track": "Track",
+  "tracks": "Tracks",
+  "type_to_search": "Type here to search..."
+}

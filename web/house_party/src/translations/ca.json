@@ -1,0 +1,17 @@
+{
+  "album": "Àlbum",
+  "artist": "Artista",
+  "artists": "Artistes",
+  "back": "Enrere",
+  "cancel": "Cancel·la",
+  "close": "Tanca",
+  "library": "Biblioteca",
+  "loading": "S'estan recuperant les dades del servidor.",
+  "lyrics_will_appear_soon": "La lletra apareixerà quan comenci la cançó...",
+  "no_content": "No s'han trobat elements.",
+  "search": "Cerca",
+  "settings.theme.label": "Tema",
+  "track": "Pista",
+  "tracks": "Pistes",
+  "type_to_search": "Escriu aquí per cercar..."
+}

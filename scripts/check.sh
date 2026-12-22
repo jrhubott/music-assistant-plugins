@@ -10,6 +10,13 @@ UV_PROJECT_ENVIRONMENT=.venv-dev uv sync --quiet --no-default-groups --group dev
 .venv/bin/ruff format --check .
 .venv/bin/codespell
 
+if command -v pnpm > /dev/null; then
+  echo "== web/house_party"
+  (cd web/house_party && pnpm install --frozen-lockfile --silent && pnpm check > /dev/null)
+else
+  echo "Skipped the pages of House Party: pnpm is not installed"
+fi
+
 check() {
   local env=$1
   echo "== $env"

@@ -1,0 +1,17 @@
+{
+  "album": "Albums",
+  "artist": "Izpildītājs",
+  "artists": "Izpildītāji",
+  "back": "Atpakaļ",
+  "cancel": "Atcelt",
+  "close": "Aizvērt",
+  "library": "Bibliotēka",
+  "loading": "Dati tiek saņemti no servera.",
+  "lyrics_will_appear_soon": "Vārdi parādīsies, kad dziesma sāksies...",
+  "no_content": "Nav atrasts neviens vienums.",
+  "search": "Meklēt",
+  "settings.theme.label": "Tēma",
+  "track": "Celiņš",
+  "tracks": "Celiņi",
+  "type_to_search": "Ieraksti šeit lai meklētu..."
+}

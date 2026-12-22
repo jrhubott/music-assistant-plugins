@@ -1,0 +1,17 @@
+{
+  "album": "Albumi",
+  "artist": "Artisti",
+  "artists": "Artistit",
+  "back": "Takaisin",
+  "cancel": "Peruuttaa",
+  "close": "Sulje",
+  "library": "Kirjasto",
+  "loading": "Tietoja haetaan palvelimelta",
+  "lyrics_will_appear_soon": "Sanat ilmestyvät, kun kappale alkaa...",
+  "no_content": "Kohteita ei löytynyt.",
+  "search": "Haku",
+  "settings.theme.label": "Teema",
+  "track": "Kappale",
+  "tracks": "Kappaleet",
+  "type_to_search": "Kirjoita tähän hakeaksesi..."
+}

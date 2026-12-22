@@ -1,0 +1,17 @@
+{
+  "album": "Album",
+  "artist": "Artista",
+  "artists": "Artisti",
+  "back": "Indietro",
+  "cancel": "Annulla",
+  "close": "Chiudi",
+  "library": "Libreria",
+  "loading": "I dati vengono recuperati dal server.",
+  "lyrics_will_appear_soon": "Testi appariranno all'inizio della canzone...",
+  "no_content": "Nessun elemento trovato.",
+  "search": "Cerca",
+  "settings.theme.label": "Tema",
+  "track": "Traccia",
+  "tracks": "Tracce",
+  "type_to_search": "Scrivi qui per cercare..."
+}

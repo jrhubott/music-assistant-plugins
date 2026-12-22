@@ -3,7 +3,7 @@
 Community plugins for Music Assistant, kept in their own repository so that upstream changes do not
 touch them. Each is a folder in `providers/`; its README explains it.
 
-## Both plugins
+## All plugins
 
 - They run on unmodified servers: use nothing that only a fork of the server has without checking
   for it.
@@ -19,6 +19,18 @@ touch them. Each is a folder in `providers/`; its README explains it.
 
 - Tests never contact ElevenLabs; `FakeElevenLabs` answers for it.
 - `speech_cues` exists only on servers built from the fork.
+
+## House Party
+
+- The pages in `providers/house_party/web/` are built from `web/house_party/`. After a change there,
+  run `pnpm check` and `pnpm build` in that folder and commit the result.
+- The pages use only what an unmodified server offers, and never the code of the app.
+- Work out every address from `src/plugins/location.ts`: Home Assistant and proxies serve the pages
+  below a path.
+- The texts of the pages are in `web/house_party/src/translations/`, those of the settings in
+  `strings.json`.
+- Migration works on the stored settings. Never log or decrypt the host PIN or the Wi-Fi password.
+- Keep the `party_...` keys of `extra_attributes`: queues are stored with them.
 
 ## Light Controller
 
