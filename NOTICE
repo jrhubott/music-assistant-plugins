@@ -1,17 +1,8 @@
-Light Controller
+Music Assistant plugins
 
-These files contain code first written for a fork of the Music Assistant server
-(https://github.com/music-assistant/server), licensed under the Apache License 2.0. It was
-restructured here:
+providers/light_controller/NOTICE tells which files of that plugin contain code of others.
 
-- light_controller/engine/audio/song.py
-- light_controller/adapters/songs.py and light_controller/adapters/tracks.py
-- light_controller/engine/effects/, except base.py, loudness.py and frequency_color.py
-- light_controller/drivers/hue.py, hue_bridge.py, hue_zigbee.py and shared_line.py
-- light_controller/adapters/zha.py
-- light_controller/options.py and light_controller/strings.json
+tests/light_controller/hue_plugin_frames.npz holds output of the same code.
 
-tests/hue_plugin_frames.npz holds output of the same code.
-
-tests/fake_ziggurat.py comes from https://github.com/music-assistant/hue-entertainment, licensed
-under the Apache License 2.0.
+tests/light_controller/fake_ziggurat.py comes from
+https://github.com/music-assistant/hue-entertainment, licensed under the Apache License 2.0.

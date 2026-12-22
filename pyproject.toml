@@ -1,7 +1,7 @@
 [project]
-name = "light-controller"
+name = "music-assistant-plugins"
 version = "0.0.0"
-description = "Music-driven light controller for Music Assistant"
+description = "Community plugins for Music Assistant"
 license = "Apache-2.0"
 requires-python = ">=3.14"
 dependencies = []
@@ -57,7 +57,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 timeout = 30
-pythonpath = ["."]
+pythonpath = [".", "providers"]
 
 [tool.mypy]
 platform = "linux"
@@ -140,15 +140,17 @@ ignore = [
 convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
+# written to the style of the server
+"providers/elevenlabs_tts/**" = ["FBT001", "FBT002", "PLR0913", "PTH118", "TRY300"]
 "scripts/**" = ["INP001", "S311", "S603", "S607", "SLF001", "T201"]
-"tests/**" = ["D101", "D102", "D103", "D107", "FBT003", "S311", "SLF001"]
+"tests/**" = ["D101", "D102", "D103", "D107", "FBT001", "FBT003", "S311", "SLF001"]
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
 mark-parentheses = false
 
 [tool.ruff.lint.isort]
-known-first-party = ["light_controller", "music_assistant"]
+known-first-party = ["elevenlabs_tts", "light_controller", "music_assistant"]
 
 [tool.codespell]
 ignore-words-list = "acn,hass"

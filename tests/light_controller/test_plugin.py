@@ -37,7 +37,7 @@ from .test_zha import FakeHass, _device
 DOMAIN = "light_controller"
 # the name the server imports the plugin by
 PLUGIN = f"music_assistant.providers.{DOMAIN}"
-FOLDER = Path(__file__).parent.parent / DOMAIN
+FOLDER = Path(__file__).parents[2] / "providers" / DOMAIN
 
 
 @pytest.fixture

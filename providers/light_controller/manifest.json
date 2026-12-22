@@ -8,6 +8,7 @@
   "provides": ["visualizer"],
   "depends_on": "sendspin",
   "requirements": ["hue-entertainment>=0.6.2,<1"],
+  "documentation": "https://github.com/jrhubott/music-assistant-plugins/blob/main/providers/light_controller/README.md",
   "multi_instance": true,
   "icon": "lightbulb-multiple",
   "mdns_discovery": ["_hue._tcp.local."]

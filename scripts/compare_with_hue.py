@@ -28,6 +28,7 @@ from typing import Any
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "providers"))
 
 from light_controller.engine.audio import (
     BeatEvent,
@@ -52,8 +53,16 @@ from light_controller.engine.effects.party.show import (
     PARTY_STYLES,
     PARTY_WHITE_AMOUNTS,
 )
-from tests.scenario import COVERS, FRAME_US, LAYOUTS, ROOMS, START_US, Arrival, Scenario
-from tests.shows import FRAMES, KEEP_EVERY, RECORDING, SEED, play, shows
+from tests.light_controller.scenario import (
+    COVERS,
+    FRAME_US,
+    LAYOUTS,
+    ROOMS,
+    START_US,
+    Arrival,
+    Scenario,
+)
+from tests.light_controller.shows import FRAMES, KEEP_EVERY, RECORDING, SEED, play, shows
 
 # random inputs for the parts that are compared on their own
 PARTS = 3000

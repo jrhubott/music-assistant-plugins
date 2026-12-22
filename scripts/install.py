@@ -24,9 +24,7 @@ from typing import Any
 from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parent.parent
-PLUGIN = ROOT / "light_controller"
-# the plugin contains code under a license that asks to keep these with it
-LEGAL = ("LICENSE", "NOTICE")
+PLUGIN = ROOT / "providers" / "light_controller"
 
 
 def main() -> None:
@@ -40,8 +38,6 @@ def main() -> None:
     if target.exists():
         sys.exit(f"The server already has a provider {domain}")
     shutil.copytree(PLUGIN, target, ignore=shutil.ignore_patterns("__pycache__"))
-    for name in LEGAL:
-        shutil.copy2(ROOT / name, target)
     compileall.compile_dir(target, quiet=1)
     _add_texts(server, domain)
 

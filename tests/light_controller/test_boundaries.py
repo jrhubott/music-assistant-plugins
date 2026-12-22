@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from packaging.requirements import Requirement
 
-PACKAGE = Path(__file__).parent.parent / "light_controller"
+PACKAGE = Path(__file__).parents[2] / "providers" / "light_controller"
 ENGINE = PACKAGE / "engine"
 DRIVERS = PACKAGE / "drivers"
 # Packages the engine may use besides the standard library. Each must be one that every supported

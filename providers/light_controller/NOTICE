@@ -1,0 +1,12 @@
+Light Controller
+
+These files contain code first written for a fork of the Music Assistant server
+(https://github.com/music-assistant/server), licensed under the Apache License 2.0. It was
+restructured here:
+
+- engine/audio/song.py
+- adapters/songs.py and adapters/tracks.py
+- engine/effects/, except base.py, loudness.py and frequency_color.py
+- drivers/hue.py, hue_bridge.py, hue_zigbee.py and shared_line.py
+- adapters/zha.py
+- options.py and strings.json
