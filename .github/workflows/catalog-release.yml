@@ -1,0 +1,22 @@
+name: Catalog release
+
+# A release runs workflows as they are at its tag, but only main may publish the catalog, so this
+# only starts that workflow.
+on:
+  release:
+    types: [published, edited, deleted]
+
+permissions: {}
+
+jobs:
+  start:
+    name: Start the catalog workflow on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run catalog.yml --ref main

@@ -1,0 +1,12 @@
+{
+  "repository": "jrhubott/music-assistant-plugins",
+  "published": "https://jrhubott.github.io/music-assistant-plugins/v1/{channel}.json",
+  "official": "https://catalog.music-assistant.io/v1/{channel}.json",
+  "channels": ["2.11", "2.12", "nightly"],
+  "maintainers": ["jrhubott"],
+  "plugins": {
+    "elevenlabs_tts": {"added": "2026-12-22T00:00:00Z"},
+    "house_party": {"added": "2026-12-22T00:00:00Z"},
+    "light_controller": {"added": "2026-12-22T00:00:00Z"}
+  }
+}

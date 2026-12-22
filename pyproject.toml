@@ -145,6 +145,7 @@ convention = "pep257"
 "providers/house_party/provider.py" = ["C901", "FBT001", "FBT002", "FBT003", "PLR0912"]
 "scripts/**" = ["INP001", "S311", "S603", "S607", "SLF001", "T201"]
 "tests/house_party/**" = ["FBT002"]
+"tests/test_catalog.py" = ["S603", "S607"]
 "tests/**" = ["D101", "D102", "D103", "D107", "FBT001", "FBT003", "S311", "SLF001"]
 
 [tool.ruff.lint.flake8-pytest-style]

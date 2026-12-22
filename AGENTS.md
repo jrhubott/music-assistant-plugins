@@ -12,6 +12,11 @@ touch them. Each is a folder in `providers/`; its README explains it.
 - Never rename a folder in `providers/` or its `domain`: servers keep the settings under it.
 - Every screen, field, option and error needs its text in `strings.json`.
 - Never block the event loop.
+- A new plugin also needs an entry in `catalog.json`.
+- Never move or delete the tag or release of a published version, and never change `scripts/catalog.py`
+  to accept what it refuses without the owner's yes: servers run what the catalog names.
+- `scripts/catalog.py` uses only the standard library, and keeps official entries as they are.
+- The address of the catalog is in the apps. Renaming the repository would break it.
 - `LICENSE` is copied into each plugin, because servers install only that folder.
 - `scripts/check.sh` must pass. It checks against the stable and the development server.
 

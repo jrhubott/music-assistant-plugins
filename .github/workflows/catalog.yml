@@ -1,0 +1,59 @@
+name: Catalog
+
+# Publishes the private catalog, see "Private catalog" in the README. It decides which code servers
+# run: keep the permissions minimal and the actions pinned to commits.
+on:
+  schedule:
+    # picks up changes of the official catalog, above all blocks
+    - cron: "8,38 * * * *"
+  push:
+    branches: [main]
+    paths: [catalog.json, scripts/catalog.py, .github/workflows/catalog.yml]
+  # also started by catalog-release.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check every index
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/catalog.py site
+      - if: steps.build.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # the only job that can publish; it runs no code of this repository
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
