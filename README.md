@@ -112,6 +112,13 @@ of `shows()` in `tests/shows.py`: it is no longer meant to look like the plugin.
 `server-stable` and `server-dev` groups in `pyproject.toml`; after raising one, copy the
 requirements of its `sendspin` and `hue_entertainment` providers from their `manifest.json`.
 
+## Release
+
+The Home Assistant apps of [ha-apps](https://github.com/jrhubott/ha-apps) include the plugin.
+Their build runs `scripts/install.py`, which adds the plugin to the server's own providers and fails
+when the server does not suit it. To release a version, tag it here and set `plugin_version` in
+`channels.json` there.
+
 ## License
 
 Apache 2.0

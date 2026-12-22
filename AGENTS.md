@@ -14,6 +14,7 @@ touch it. The README explains the design.
   never check which kind an output is.
 - Keep the fields of stored output settings loadable: give a new field a default, never rename one.
 - `manifest.json` must accept the version of a package that each supported server installs.
+- `scripts/install.py` runs in the build of the server images: only use what the server has.
 - Every screen, field, option and error needs its text in `strings.json`.
 - Prefer small interfaces and composition. A zone must never check which protocol a driver speaks.
 - Every output driver must pass the shared checks in `tests/driver_contract.py`, and be tested
