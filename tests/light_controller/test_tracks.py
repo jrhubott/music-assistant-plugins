@@ -12,7 +12,7 @@ import pytest
 
 from light_controller.adapters import tracks
 from light_controller.adapters.tracks import TrackFollower
-from light_controller.engine.audio import TrackEvent, UpcomingTrack
+from light_controller.engine.audio import TrackEvent, TrackInfo, UpcomingTrack
 from light_controller.engine.color import Color
 from music_assistant.providers.sendspin.player import SendspinPlayer
 
@@ -31,7 +31,9 @@ class Playback:
 
     def __init__(self) -> None:
         self.reported: list[TrackEvent] = []
-        self.queue = SimpleNamespace(current_item=_item("a"))
+        self.queue = SimpleNamespace(
+            current_item=_item("a"), next_item=None, corrected_elapsed_time=0.0
+        )
         self.items = {"b": _item("b", seek_position=6), "c": _item("c")}
         self.player = Mock(spec=SendspinPlayer)
         self.plan(None)
@@ -62,8 +64,11 @@ class Playback:
 def _item(item_id: str, seek_position: int = 0) -> SimpleNamespace:
     return SimpleNamespace(
         queue_item_id=item_id,
+        name=item_id.upper(),
+        duration=None,
         image=item_id,
-        streamdetails=SimpleNamespace(seek_position=seek_position),
+        media_item=None,
+        streamdetails=SimpleNamespace(seek_position=seek_position, stream_metadata=None),
     )
 
 
@@ -88,11 +93,15 @@ async def playback(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Playback]:
 
 
 async def test_reports_each_change_once(playback: Playback) -> None:
-    assert await playback.wait_for(lambda _: True) == TrackEvent(7, "a")
+    assert await playback.wait_for(lambda _: True) == TrackEvent(
+        7, "a", info=TrackInfo("A"), start_us=7
+    )
     await asyncio.sleep(0.05)
     assert len(playback.reported) == 1
     playback.queue.current_item = _item("b")
-    assert await playback.wait_for(lambda event: event.track_id == "b") == TrackEvent(7, "b")
+    assert await playback.wait_for(lambda event: event.track_id == "b") == TrackEvent(
+        7, "b", info=TrackInfo("B"), start_us=7
+    )
 
 
 async def test_the_next_track_comes_with_its_overlap_and_colors(playback: Playback) -> None:
@@ -129,3 +138,17 @@ async def test_a_failure_does_not_stop_it(playback: Playback) -> None:
     playback.queue = queue
     queue.current_item = _item("b")
     await playback.wait_for(lambda event: event.track_id == "b")
+
+
+async def test_tells_what_is_next_and_when_the_track_started(playback: Playback) -> None:
+    event = await playback.wait_for(lambda _: True)
+    playback.queue.next_item = _item("b")
+    event = await playback.wait_for(lambda event: event.next_info is not None)
+    assert event.next_info == TrackInfo("B")
+    assert event.start_us == 7
+    # the queue only knows about where it is
+    playback.queue.corrected_elapsed_time = 1.0
+    await asyncio.sleep(0.03)
+    assert playback.reported[-1] is event
+    playback.queue.corrected_elapsed_time = 30.0
+    await playback.wait_for(lambda event: event.start_us == 7 - 30_000_000)

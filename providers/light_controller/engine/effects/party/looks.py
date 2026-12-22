@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from typing import Final
+from typing import ClassVar, Final
 
 from ..rgb import RGB, fade, lerp, pick, scale, smoothstep
 from .scene import Scene
@@ -26,6 +26,9 @@ _SWEEP_S: Final[float] = 6.0
 class Look(ABC):
     """One way to light the room."""
 
+    # Outputs publish it, so keep it the same.
+    name: ClassVar[str]
+
     @abstractmethod
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """
@@ -38,6 +41,8 @@ class Look(ABC):
 
 class Chase(Look):
     """Bounces a lit head across the room."""
+
+    name: ClassVar[str] = "chase"
 
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Step twice per beat, or once when the beats are fast."""
@@ -70,6 +75,8 @@ class Chase(Look):
 class Shockwave(Look):
     """Sends a ring of light from the center outward on each beat."""
 
+    name: ClassVar[str] = "shockwave"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the ring over a dim second color."""
         grid = scene.grid
@@ -85,6 +92,8 @@ class Shockwave(Look):
 class ColorSlam(Look):
     """Holds one bold color per bar, punching on the beats."""
 
+    name: ClassVar[str] = "color_slam"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the color of the bar for all lights."""
         punch = 0.45 if scene.grid.bar_beat == 0 else 0.25
@@ -94,6 +103,8 @@ class ColorSlam(Look):
 
 class TwoTone(Look):
     """Swaps two contrasting colors between alternating lights."""
+
+    name: ClassVar[str] = "two_tone"
 
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the two colors of the bar."""
@@ -111,6 +122,8 @@ class TwoTone(Look):
 class RhythmSection(Look):
     """Gives kick, snare and hi-hats their own group of lights."""
 
+    name: ClassVar[str] = "rhythm_section"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return each group at the level of its instrument."""
         levels = scene.bands.levels
@@ -127,6 +140,8 @@ class RhythmSection(Look):
 class Confetti(Look):
     """Sparkles random lights on hi-hats over a dim base color."""
 
+    name: ClassVar[str] = "confetti"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the sparks over the color of the bar."""
         base = scale(pick(palette, scene.grid.bar), 0.18)
@@ -139,6 +154,8 @@ class Confetti(Look):
 
 class WarmUp(Look):
     """Drifts soft colors slowly, with no flashing."""
+
+    name: ClassVar[str] = "warm_up"
 
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the colors at this point of the drift."""
@@ -156,6 +173,8 @@ class WarmUp(Look):
 class ColorHop(Look):
     """Gives each light its own color, fading to the next one every few beats, with a pulse."""
 
+    name: ClassVar[str] = "color_hop"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the colors at this point of the hop."""
         step, beats = divmod(max(scene.grid.beat_index, 0), _HOP_BEATS)
@@ -172,6 +191,8 @@ class ColorHop(Look):
 class HardCut(Look):
     """Snaps the whole room between one color and near darkness, without fades."""
 
+    name: ClassVar[str] = "hard_cut"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the color of the bar, lit for the first half of a beat."""
         beat = max(scene.grid.beat_index, 0)
@@ -183,6 +204,8 @@ class HardCut(Look):
 class WhiteSwap(Look):
     """Swaps white and a deep color between alternating lights."""
 
+    name: ClassVar[str] = "white_swap"
+
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return white and the color of the bar."""
         swap = _swaps(scene)
@@ -193,6 +216,8 @@ class WhiteSwap(Look):
 
 class Breakdown(Look):
     """Keeps the room dark, with one slow accent of color moving through it."""
+
+    name: ClassVar[str] = "breakdown"
 
     def render(self, scene: Scene, palette: list[RGB]) -> list[RGB]:
         """Return the accent; songs held to a few colors use their lead color."""

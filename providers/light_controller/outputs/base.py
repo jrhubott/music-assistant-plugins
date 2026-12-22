@@ -38,20 +38,23 @@ class DriverContext:
 
     :param mass: The Music Assistant server.
     :param zone_id: Identifies the zone, the same after a restart.
+    :param zone_name: The name the user gave it.
     """
 
     mass: MusicAssistant
     zone_id: UUID
+    zone_name: str
 
     @classmethod
-    def of(cls, mass: MusicAssistant, instance_id: str) -> DriverContext:
+    def of(cls, mass: MusicAssistant, instance_id: str, zone_name: str) -> DriverContext:
         """
         Return the context of a plugin instance.
 
         :param mass: The Music Assistant server.
         :param instance_id: The instance that runs the zone.
+        :param zone_name: The name of the zone.
         """
-        return cls(mass, uuid5(NAMESPACE_URL, f"light-controller:{instance_id}"))
+        return cls(mass, uuid5(NAMESPACE_URL, f"light-controller:{instance_id}"), zone_name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +103,7 @@ class OutputKind[SettingsT: OutputSettings](ABC):
         current: SettingsT | None,
         others: Sequence[SettingsT],
         known: Sequence[SettingsT],
+        zone_name: str,
     ) -> SettingsT:
         """
         Ask the user for the settings of an output.
@@ -108,6 +112,7 @@ class OutputKind[SettingsT: OutputSettings](ABC):
         :param current: The settings to change, None for a new output.
         :param others: The other outputs of this kind in the zone.
         :param known: All outputs of this kind that are stored, in any zone.
+        :param zone_name: The name of the zone, for suggestions.
         :raises OutputError: When there is nothing to set up.
         """
 
@@ -127,6 +132,15 @@ class OutputKind[SettingsT: OutputSettings](ABC):
         :param settings: The settings of the outputs that share the driver, usually one.
         :param context: The zone it is for.
         """
+
+    def leaves_behind(self, before: SettingsT, after: SettingsT) -> bool:
+        """
+        Return whether a change of settings asks for `removed` with the old ones.
+
+        :param before: The settings until now.
+        :param after: The new settings.
+        """
+        return False
 
     async def removed(  # noqa: B027 - most outputs leave nothing behind
         self, settings: SettingsT, context: DriverContext

@@ -89,6 +89,25 @@ class SongEvent(FeatureEvent):
 
 
 @dataclass(frozen=True, slots=True)
+class TrackInfo:
+    """
+    What a track is, for people.
+
+    :param title: Its title.
+    :param artists: The names of its artists.
+    :param album: The name of its album, empty without one.
+    :param duration_s: Its length in seconds, None when that is not known, as for radio.
+    :param genres: The genres of the track, its album and its artists, sorted.
+    """
+
+    title: str
+    artists: tuple[str, ...] = ()
+    album: str = ""
+    duration_s: float | None = None
+    genres: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class UpcomingTrack:
     """
     The track that follows the one that plays.
@@ -113,3 +132,7 @@ class TrackEvent(FeatureEvent):
 
     track_id: str | None
     upcoming: UpcomingTrack | None = None
+    # what plays, what is next in the queue, and about when the current one started
+    info: TrackInfo | None = None
+    next_info: TrackInfo | None = None
+    start_us: int | None = None

@@ -18,7 +18,13 @@ class Tracks(AnalysisStage[TrackEvent, TrackState]):
 
     def consume(self, event: TrackEvent) -> None:
         """Take in which track plays and which one follows."""
-        self._state = TrackState(track_id=event.track_id, upcoming=event.upcoming)
+        self._state = TrackState(
+            track_id=event.track_id,
+            upcoming=event.upcoming,
+            info=event.info,
+            next_info=event.next_info,
+            start_us=event.start_us,
+        )
 
     def snapshot(self, now_us: int) -> TrackState:
         """Return which track plays and which one follows."""

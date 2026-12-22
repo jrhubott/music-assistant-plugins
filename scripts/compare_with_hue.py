@@ -289,7 +289,11 @@ def compare_song_maps(package_dir: str) -> int:
         if expected is None or song is None:
             differing += expected is not song
         else:
-            differing += asdict(expected) != asdict(song)
+            left, right = asdict(expected), asdict(song)
+            # the plugin does not keep what the style was judged by
+            del right["facts"]
+            same_score = math.isclose(left.pop("score"), right.pop("score"), abs_tol=1e-9)
+            differing += not same_score or left != right
     return differing
 
 

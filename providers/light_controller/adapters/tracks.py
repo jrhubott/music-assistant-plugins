@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 from music_assistant.helpers.colors import get_palette_for_url
@@ -13,6 +14,7 @@ from music_assistant.providers.sendspin.player import SendspinPlayer
 from ..engine.audio.events import TrackEvent, UpcomingTrack
 from ..engine.color import Color
 from .colors import colors_of
+from .queue_items import info_of
 
 if TYPE_CHECKING:
     from aiosendspin.server import SendspinClient
@@ -23,11 +25,11 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 
-type Tracks = tuple[str | None, UpcomingTrack | None]
-
 _INTERVAL_S: Final[float] = 0.5
 # the size the server itself asks for, so that the colors are usually known already
 _IMAGE_SIZE: Final[int] = 512
+# the queue only knows about where it is; more than this is a seek
+_START_TOLERANCE_US: Final[int] = 2_000_000
 
 
 def active_queue(mass: MusicAssistant, client_id: str) -> PlayerQueue | None:
@@ -52,6 +54,7 @@ class TrackFollower:
         :param mass: The Music Assistant server.
         """
         self._mass = mass
+        self._started: tuple[str, int] | None = None
         self._next_id: str | None = None
         self._next_colors: Mapping[str, Color] | None = None
         self._colors_task: asyncio.Task[None] | None = None
@@ -69,15 +72,15 @@ class TrackFollower:
         :param now_us: Returns the time of the server clock.
         :param report: Called with each change.
         """
-        told: Tracks | None = None
+        told: TrackEvent | None = None
         failed = False
         try:
             while True:
                 try:
-                    tracks = self._look(client)
-                    if tracks != told:
+                    tracks = self._look(client, now_us())
+                    if told is None or replace(tracks, timestamp_us=told.timestamp_us) != told:
                         told = tracks
-                        report(TrackEvent(now_us(), *tracks))
+                        report(tracks)
                     failed = False
                 except Exception:
                     # logged once per run of failures, the lights do without meanwhile
@@ -88,11 +91,31 @@ class TrackFollower:
         finally:
             self._forget_next()
 
-    def _look(self, client: SendspinClient) -> Tracks:
-        """Return the track that plays and the one that follows."""
+    def _look(self, client: SendspinClient, now_us: int) -> TrackEvent:
+        """Return the track that plays and the one that follows, with what they are."""
         queue = active_queue(self._mass, client.client_id)
         item = None if queue is None else queue.current_item
-        return None if item is None else item.queue_item_id, self._upcoming(client)
+        upcoming = self._upcoming(client)
+        if queue is None or item is None:
+            return TrackEvent(now_us, None, upcoming)
+        following = queue.next_item
+        return TrackEvent(
+            now_us,
+            item.queue_item_id,
+            upcoming,
+            info=info_of(item),
+            next_info=None if following is None else info_of(following),
+            start_us=self._start_of(item, now_us - int(queue.corrected_elapsed_time * 1_000_000)),
+        )
+
+    def _start_of(self, item: QueueItem, start_us: int) -> int:
+        """Return when a track started, the same moment until a seek."""
+        if self._started is not None:
+            item_id, known_us = self._started
+            if item_id == item.queue_item_id and abs(start_us - known_us) < _START_TOLERANCE_US:
+                return known_us
+        self._started = item.queue_item_id, start_us
+        return start_us
 
     def _upcoming(self, client: SendspinClient) -> UpcomingTrack | None:
         """Return the track that follows, None while that is not planned."""

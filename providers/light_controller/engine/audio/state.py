@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from ..color import Color
-from .events import FeatureEvent, UpcomingTrack
+from .events import FeatureEvent, TrackInfo, UpcomingTrack
 from .song import SongMap
 
 
@@ -142,10 +142,16 @@ class TrackState(StatePart):
 
     :param track_id: Identifies the track in the queue, None while that is not known.
     :param upcoming: The track that follows, once it is planned.
+    :param info: What the track is.
+    :param next_info: What the next track in the queue is, also before it is planned.
+    :param start_us: About when the track started, or would have without a seek.
     """
 
     track_id: str | None = None
     upcoming: UpcomingTrack | None = None
+    info: TrackInfo | None = None
+    next_info: TrackInfo | None = None
+    start_us: int | None = None
 
 
 def _nothing_ahead() -> Sequence[FeatureEvent]:
@@ -187,6 +193,15 @@ class MusicState:
         """
         part = self._parts.get(part_type)
         return part if isinstance(part, part_type) else part_type()
+
+    def with_part(self, part: StatePart) -> MusicState:
+        """
+        Return the same snapshot with one more part.
+
+        :param part: The part, in place of one of the same type.
+        """
+        parts = {**self._parts, type(part): part}
+        return MusicState(self.timestamp_us, parts.values(), heard=self._heard, ahead=self._ahead)
 
     def heard[EventT: FeatureEvent](self, event_type: type[EventT]) -> list[EventT]:
         """

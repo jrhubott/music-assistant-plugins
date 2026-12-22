@@ -17,6 +17,7 @@ class Scene:
 
     :ivar now_us: The moment to show.
     :ivar show: The effects that run for the current song.
+    :ivar song_style: The style its analysis suggests, None while that is not known.
     """
 
     def __init__(self, room: Room, settings: PartySettings, rng: random.Random) -> None:
@@ -46,6 +47,7 @@ class Scene:
 
         :param style: The style its analysis suggests, None while that is not known.
         """
+        self.song_style = style
         self.show = resolve_show(self.settings.show, style)
 
     def hit(self, decay_us: float) -> float:

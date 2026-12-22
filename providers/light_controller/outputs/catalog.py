@@ -15,6 +15,7 @@ from .e131_music import E131MusicKind
 from .home_assistant import HomeAssistantKind
 from .hue_bridge import HueBridgeKind
 from .hue_zigbee import HueZigbeeKind
+from .mqtt import MqttKind
 
 LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ OUTPUT_KINDS: Final[dict[str, OutputKind[Any]]] = {
         E131Kind(),
         E131MusicKind(),
         HomeAssistantKind(),
+        MqttKind(),
     )
 }
 

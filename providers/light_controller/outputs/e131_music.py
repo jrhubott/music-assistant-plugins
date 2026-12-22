@@ -58,6 +58,7 @@ class E131MusicKind(OutputKind[E131MusicSettings]):
         current: E131MusicSettings | None,
         others: Sequence[E131MusicSettings],
         known: Sequence[E131MusicSettings],
+        zone_name: str,
     ) -> E131MusicSettings:
         """Ask where the values go until that makes sense."""
         settings = current or E131MusicSettings(name="")

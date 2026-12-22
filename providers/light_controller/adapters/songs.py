@@ -9,6 +9,7 @@ from music_assistant.controllers.streams.audio_analysis import TRACK_EXPORT_AA_P
 
 from ..engine.audio.events import BeatEvent, SongEvent
 from ..engine.audio.song import SongAnalysis, SongMap, build_song_map
+from .queue_items import genres_of
 from .tracks import active_queue
 
 if TYPE_CHECKING:
@@ -109,18 +110,3 @@ def song_start_us(analyzed: Sequence[float], scheduled: Sequence[BeatEvent]) -> 
     ):
         return None
     return start_us
-
-
-def genres_of(item: QueueItem) -> frozenset[str]:
-    """
-    Return the genres of a queue item's track, its album and its artists.
-
-    :param item: The queue item.
-    """
-    media = item.media_item
-    sources = [media, getattr(media, "album", None), *(getattr(media, "artists", None) or ())]
-    return frozenset(
-        genre
-        for source in sources
-        for genre in getattr(getattr(source, "metadata", None), "genres", None) or ()
-    )

@@ -413,6 +413,75 @@ async def test_removing_the_zone_removes_the_device(
     assert list(hass.published.values()) == ["", ""]
 
 
+async def test_publishing_to_a_topic(mass: MusicAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    wizard = Wizard(mass)
+    await wizard.add()
+    assert wizard.options("action")["add_mqtt"] is False
+    await wizard.choose("add_mqtt")
+    assert wizard.step.errors == {"base": "mqtt_unavailable"}
+    hass = FakeHass()
+    find = mass.get_provider
+    monkeypatch.setattr(
+        mass, "get_provider", lambda name, *a, **k: hass if name == "hass" else find(name, *a, **k)
+    )
+    await wizard.choose("add_mqtt")
+    topic = "light_controller/party_room/info"
+    assert wizard.value("topic") == topic
+    for bad in ("a/+", "a/#", "$SYS/a", "a" * 201):
+        await wizard.submit("mqtt", topic=bad)
+        assert "topic" in wizard.step.errors, bad
+    await wizard.submit("mqtt", topic=topic)
+    await wizard.choose("add_mqtt")
+    assert wizard.step.errors == {"base": "mqtt_in_use"}
+    await wizard.choose("save")
+    provider = await _zone_of(mass, wizard.instance_id)
+    await mass.config.save_provider_config(DOMAIN, {"awesome": True}, provider.instance_id)
+
+    def message() -> Any:
+        return json.loads(hass.published.get(topic) or "{}")
+
+    await _play(provider)
+    await until(lambda: message().get("playing"))
+    assert message()["zone"] == "Party room"
+    # Party Auto also decides without any lights
+    assert message()["auto"]["style"] == "club"
+    assert message()["now"]["show"] == "party_auto"
+    settings = message()["settings"]
+    assert (settings["awesome"], settings["effect"], settings["flash_limit"]) == (
+        True,
+        "smooth",
+        True,
+    )
+    assert settings["effects"]["backbeat"] == "auto"
+    assert not [key for key in settings if key.startswith(("party_", "no_"))]
+    await mass.config.save_provider_config(
+        DOMAIN, {"awesome": False, "effect": "chase", "brightness": 40}, provider.instance_id
+    )
+    await until(lambda: message()["now"] and message()["now"]["show"] == "chase")
+    assert message()["settings"]["brightness"] == 40
+    assert message()["auto"] is None
+
+    # another zone can not use the same topic
+    other = Wizard(mass)
+    await other.add()
+    await other.choose("add_mqtt")
+    await other.submit("mqtt", topic=topic)
+    assert "already uses" in other.step.errors["topic"]
+
+    # the broker does not keep the old topic
+    await wizard.reconfigure(provider.instance_id)
+    await wizard.choose("change")
+    await wizard.submit("change_output", output=provider.outputs[0].output_id)
+    await wizard.submit("mqtt", topic="house/patio")
+    await wizard.choose("save")
+    await until(lambda: hass.published[topic] == "")
+    provider = await _zone_of(mass, wizard.instance_id)
+    await _play(provider)
+    await until(lambda: hass.published.get("house/patio"))
+    await mass.config.remove_provider_config(provider.instance_id)
+    assert set(hass.published.values()) == {""}
+
+
 async def test_settings_apply_while_the_lights_run(mass: MusicAssistant) -> None:
     wizard = Wizard(mass)
     await wizard.add()
@@ -487,7 +556,7 @@ async def test_every_screen_has_its_texts(mass: MusicAssistant) -> None:
     raised = set(re.findall(r'OutputError\("(\w+)"\)|error = "(\w+)"|"base": "(\w+)"', source))
     slugs = {slug for found in raised for slug in found if slug}
     assert (
-        slugs | {"hue_zigbee_unavailable", "home_assistant_unavailable"}
+        slugs | {"hue_zigbee_unavailable", "home_assistant_unavailable", "mqtt_unavailable"}
         >= set(texts["errors"])
         >= slugs
     )

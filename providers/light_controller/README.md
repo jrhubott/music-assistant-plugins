@@ -23,6 +23,7 @@ another zone.
 - Music data over E1.31: for a console or software such as QLC+ that runs its own show. See
   [Music data](#music-data).
 - Music data to Home Assistant: a device with sensors for automations.
+- Song and light show details on an [MQTT topic](#mqtt-topic), as one JSON message per zone.
 
 The settings of an instance choose the light show, the brightness and the delay of each output.
 They apply while the music plays.
@@ -69,6 +70,7 @@ DATA    MusicState -> MusicDriver[]
 | `E131Driver` | DMX fixtures and LED controllers on E1.31 (sACN) | Any number of universes, by multicast or to one host. A `Fixture` sets its address, channel order and fixed channels. |
 | `E131MusicDriver` | None | Sends the [music data](#music-data) as DMX values. |
 | `HomeAssistantDriver` | None | Announces a device over MQTT. |
+| `MqttInfoDriver` | None | Publishes the song, the settings and what Party Auto found on an [MQTT topic](#mqtt-topic). |
 | `HueBridgeDriver` | An entertainment area of a Hue bridge | Uses the encrypted stream of the bridge. |
 | `HueZigbeeDriver` | Hue lamps on ZHA, without a bridge | Needs ZHA to run on Ziggurat. Other brands do not support this stream. |
 
@@ -123,6 +125,39 @@ small changes of loudness and tempo are left out, because Home Assistant stores 
 too fast for it: use E1.31 for those.
 
 Removing the output, or the zone, removes the device.
+
+### MQTT topic
+
+Publishes one JSON message per zone, by default to `light_controller/<zone name>/info`. It goes through
+the MQTT of Home Assistant too, and has the same needs. Home Assistant makes no sensors from it: use the
+output above for those, or both.
+
+The message goes out when something in it changes, at most twice per second, and the broker keeps the
+last one. When the music ends, `playing` becomes false and all but `zone` and `settings` becomes null.
+Changed settings appear while music plays, or when it next does. Later versions may add fields.
+
+| Field | Value |
+|---|---|
+| `zone`, `playing` | The name of the zone, and whether it plays |
+| `song` | `title`, `artists`, `album`, `duration` in seconds, `genres`, and `started_at`: about when it started, in UTC. After a seek, that moves so that it still gives the position. |
+| `next_song` | The same for the next song in the queue, without `started_at` |
+| `settings` | What you chose for the zone, also where awesome mode overrides it. `effects` has the choice for each effect of Party Auto. |
+| `auto` | What Party Auto runs; null with other light shows. See below. |
+| `now` | `show`, the `look` and `phase` of the party modes, the `section` of the song, `vocals`, `building` and `next_drop_at` |
+
+In `auto`:
+
+| Field | Value |
+|---|---|
+| `style` | `chill`, `groove`, `club` or `rave` |
+| `chosen_by` | `song`, `setting`, or `default` for a song that is not analyzed |
+| `effects`, `white_amount`, `strobes`, `blackout_beats`, `colors` | What it uses for this song; `colors` is null for all cover colors |
+| `analyzed` | Whether Music Assistant has analyzed the song. The fields below are only there when it has. |
+| `score`, `reasons` | How hard the song hits, and what each measurement added to that. Below -0.75 is chill, from 1.75 club and from 3.5 rave. |
+| `tempo`, `loudness`, `energy`, `danceability` | What was measured: beats per minute, LUFS, 1 to 10 and 0 to 1 |
+| `sections`, `drops` | The parts of the song and its drops, in seconds from its start |
+
+Removing the output or the zone, or changing the topic, removes the old message from the broker.
 
 ## Light shows
 

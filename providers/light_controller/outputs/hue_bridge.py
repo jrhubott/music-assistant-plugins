@@ -111,6 +111,7 @@ class HueBridgeKind(OutputKind[HueBridgeSettings]):
         current: HueBridgeSettings | None,
         others: Sequence[HueBridgeSettings],
         known: Sequence[HueBridgeSettings],
+        zone_name: str,
     ) -> HueBridgeSettings:
         """Pair with a bridge, or take one that is paired already, and ask for the area."""
         bridge = current or await _choose_bridge(session, others, known)

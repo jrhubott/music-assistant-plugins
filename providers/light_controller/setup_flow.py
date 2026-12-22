@@ -51,13 +51,12 @@ async def run_setup(session: SetupSession) -> None:
             if action == _SAVE and outputs:
                 await session.finish({CONF_ZONE_NAME: name, CONF_OUTPUTS: dump_outputs(outputs)})
                 if session.context.instance_id is not None:
-                    kept = {output.output_id for output in outputs}
                     await clean_up(
-                        (output for output in before if output.output_id not in kept),
-                        DriverContext.of(session.mass, session.context.instance_id),
+                        _left_behind(before, outputs),
+                        DriverContext.of(session.mass, session.context.instance_id, name),
                     )
                 return
-            outputs = await _edit(session, action, outputs)
+            outputs = await _edit(session, name, action, outputs)
         except SetupFlowError as err:
             errors = {"base": err}
         except OutputError as err:
@@ -101,7 +100,7 @@ async def _ask_menu(
 
 
 async def _edit(
-    session: SetupSession, action: str, outputs: list[Output[Any]]
+    session: SetupSession, zone_name: str, action: str, outputs: list[Output[Any]]
 ) -> list[Output[Any]]:
     """Return the outputs after an action of the menu."""
     kind = OUTPUT_KINDS.get(action.removeprefix(_ADD))
@@ -109,13 +108,14 @@ async def _edit(
         # the server does not refuse a choice that is shown as disabled
         if not await kind.is_available(session.mass):
             raise OutputError(f"{kind.name}_unavailable")
-        return [*outputs, await _configure(session, Output(uuid4().hex[:8], kind, None), outputs)]
+        new = Output(uuid4().hex[:8], kind, None)
+        return [*outputs, await _configure(session, zone_name, new, outputs)]
     if not outputs or action not in (_CHANGE, _REMOVE):
         raise OutputError("no_outputs")
     chosen = await _choose_output(session, action, outputs)
     if action == _REMOVE:
         return [output for output in outputs if output is not chosen]
-    changed = await _configure(session, chosen, outputs)
+    changed = await _configure(session, zone_name, chosen, outputs)
     return [changed if output is chosen else output for output in outputs]
 
 
@@ -144,7 +144,10 @@ async def _choose_output(
 
 
 async def _configure(
-    session: SetupSession, output: Output[Any], outputs: Sequence[Output[Any]]
+    session: SetupSession,
+    zone_name: str,
+    output: Output[Any],
+    outputs: Sequence[Output[Any]],
 ) -> Output[Any]:
     """Ask for the settings of a new or existing output."""
     kind = output.kind
@@ -152,8 +155,19 @@ async def _configure(
     elsewhere = [o.settings for o in _stored_outputs(session.mass) if o.kind is kind]
     # what was set up just now comes first: it is newer than what is stored
     known = [o.settings for o in outputs if o.kind is kind] + elsewhere
-    settings = await kind.configure(session, output.settings, others, known)
+    settings = await kind.configure(session, output.settings, others, known, zone_name)
     return Output(output.output_id, kind, settings)
+
+
+def _left_behind(before: Sequence[Output[Any]], after: Sequence[Output[Any]]) -> list[Output[Any]]:
+    """Return the old outputs that need cleaning up: removed ones, and some that changed."""
+    kept = {output.output_id: output.settings for output in after}
+    return [
+        output
+        for output in before
+        if output.output_id not in kept
+        or output.kind.leaves_behind(output.settings, kept[output.output_id])
+    ]
 
 
 def _stored_outputs(mass: MusicAssistant) -> list[Output[Any]]:

@@ -2,21 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
-import logging
-from collections.abc import Awaitable, Callable
 from typing import Any, Final
 
 from ..engine.audio import MusicState
 from ..engine.audio.song import BREAKDOWN, CALM, GROOVE, PEAK, STYLES
 from ..engine.color import Color
 from ..engine.outputs import DriverCapabilities, MusicDriver
-
-LOGGER = logging.getLogger(__name__)
-
-# Publishes a message that the broker keeps: the topic and the payload.
-type Publish = Callable[[str, str], Awaitable[None]]
+from .retained import Publish, RetainedTopic
 
 # Every change of a sensor is stored by Home Assistant, so this is no place for beats.
 _MAX_RATE_HZ: Final[float] = 2.0
@@ -85,11 +78,9 @@ class HomeAssistantDriver(MusicDriver):
         super().__init__(DriverCapabilities(_MAX_RATE_HZ))
         self._name = name
         self._device_id = device_id
-        self._state_topic = _state_topic(device_id)
         self._publish = publish
-        self._sender: asyncio.Task[None] | None = None
-        self._changed = asyncio.Event()
-        self._state = dict(_IDLE)
+        self._topic = RetainedTopic(_state_topic(device_id), publish)
+        self._state = _IDLE
 
     @property
     def name(self) -> str:
@@ -99,50 +90,25 @@ class HomeAssistantDriver(MusicDriver):
     @property
     def is_ready(self) -> bool:
         """Return whether changes get through."""
-        return self._sender is not None and not self._sender.done()
+        return self._topic.is_open
 
     async def start(self) -> None:
         """Announce the device and start publishing."""
         if self.is_ready:
             return
         await self._publish(_config_topic(self._device_id), self._announcement())
-        self._state = dict(_IDLE)
-        self._changed.clear()
-        self._sender = asyncio.create_task(self._send_changes())
+        self._state = _IDLE
+        self._topic.open(_IDLE)
 
     def publish(self, music: MusicState) -> None:
         """Take in the music, to be published when it changed."""
-        if not self.is_ready:
-            return
-        state = self._describe(music)
-        if state != self._state:
-            self._state = state
-            self._changed.set()
+        if self.is_ready:
+            self._state = self._describe(music)
+            self._topic.update(self._state)
 
     async def close(self) -> None:
         """Tell that nothing plays and stop publishing."""
-        sender, self._sender = self._sender, None
-        if sender is None:
-            return
-        was_ready = not sender.done()
-        sender.cancel()
-        await asyncio.wait({sender})
-        if was_ready:
-            try:
-                await self._publish(self._state_topic, json.dumps(_IDLE))
-            except Exception as err:  # noqa: BLE001 - Home Assistant may be gone already
-                LOGGER.debug("'%s' could not be set to idle: %s", self._name, err)
-
-    async def _send_changes(self) -> None:
-        """Publish the latest state after each change, until one does not get through."""
-        while True:
-            await self._changed.wait()
-            self._changed.clear()
-            try:
-                await self._publish(self._state_topic, json.dumps(self._state))
-            except Exception as err:  # noqa: BLE001 - the driver is started again
-                LOGGER.warning("Home Assistant did not take the music data: %s", err)
-                return
+        await self._topic.close(_IDLE)
 
     def _describe(self, music: MusicState) -> dict[str, Any]:
         """Return the values of all sensors."""
@@ -177,7 +143,7 @@ class HomeAssistantDriver(MusicDriver):
                     key: {
                         "platform": "binary_sensor" if key in _SWITCHING else "sensor",
                         "unique_id": f"{self._device_id}_{key}",
-                        "state_topic": self._state_topic,
+                        "state_topic": _state_topic(self._device_id),
                         "value_template": f"{{{{ value_json.{key} }}}}",
                         **sensor,
                     }

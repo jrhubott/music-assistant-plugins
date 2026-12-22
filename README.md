@@ -4,7 +4,7 @@ Community plugins for [Music Assistant](https://music-assistant.io).
 
 | Plugin | What it does |
 |---|---|
-| [Light Controller](providers/light_controller/README.md) | Light shows that follow the music, on any mix of Hue lights and E1.31 (DMX) fixtures. Also sends music data to consoles and Home Assistant. |
+| [Light Controller](providers/light_controller/README.md) | Light shows that follow the music, on any mix of Hue lights and E1.31 (DMX) fixtures. Also sends music data to consoles, Home Assistant and MQTT. |
 | [ElevenLabs Text-to-speech](providers/elevenlabs_tts/README.md) | Turns text into speech using the voices of your ElevenLabs account. |
 
 They are not part of Music Assistant and its team does not support them. Report a problem in the

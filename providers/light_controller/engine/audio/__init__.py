@@ -10,6 +10,7 @@ from .events import (
     SongEvent,
     SpectrumEvent,
     TrackEvent,
+    TrackInfo,
     UpcomingTrack,
 )
 from .pipeline import AudioPipeline
@@ -35,5 +36,6 @@ __all__ = [
     "SourceUnavailableError",
     "SpectrumEvent",
     "TrackEvent",
+    "TrackInfo",
     "UpcomingTrack",
 ]

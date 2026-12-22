@@ -111,6 +111,7 @@ class E131Kind(OutputKind[E131Settings]):
         current: E131Settings | None,
         others: Sequence[E131Settings],
         known: Sequence[E131Settings],
+        zone_name: str,
     ) -> E131Settings:
         """Ask for the fixtures until they fit with the others."""
         settings = current or E131Settings(name="")

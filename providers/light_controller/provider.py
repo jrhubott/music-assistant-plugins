@@ -61,6 +61,12 @@ class LightControllerProvider(PluginProvider):
         """Return the outputs the user set up."""
         return load_outputs(str(self.get_setup_value(CONF_OUTPUTS) or ""))
 
+    @property
+    def _context(self) -> DriverContext:
+        """Return what the outputs can use of the zone."""
+        name = self.instance_name_postfix or self.name
+        return DriverContext.of(self.mass, self.instance_id, name)
+
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return the settings that can change while music plays."""
         return (*look_entries(), *latency_entries(driver_plans(self.outputs)))
@@ -73,12 +79,12 @@ class LightControllerProvider(PluginProvider):
             self.logger.warning("Nothing is set up")
             self.available = False
             return
-        context = DriverContext.of(self.mass, self.instance_id)
+        context = self._context
         drivers = await asyncio.gather(*(plan.create(context) for plan in plans))
         self._drivers = list(zip(plans, drivers, strict=True))
         options = read_options(self.config)
         self._brightness = Brightness(options.brightness)
-        name = self.instance_name_postfix or self.name
+        name = context.zone_name
         client_id = f"light-controller-{self.instance_id}"
         zone = Zone(
             name,
@@ -93,6 +99,7 @@ class LightControllerProvider(PluginProvider):
             effect=options.create_effect(),
             drivers=drivers,
             frame_stages=[self._brightness],
+            show=options.report(),
         )
         self._apply_latencies(self.config)
         # known before it starts, so that an unload in the meantime stops it
@@ -107,7 +114,7 @@ class LightControllerProvider(PluginProvider):
         if zone is not None:
             await zone.stop()
         if is_removed:
-            await clean_up(self._running, DriverContext.of(self.mass, self.instance_id))
+            await clean_up(self._running, self._context)
 
     async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
         """Apply changed settings without interrupting the lights."""
@@ -120,6 +127,7 @@ class LightControllerProvider(PluginProvider):
         self._brightness.level = options.brightness
         if (options.effect, options.party) != (before.effect, before.party):
             self._zone.effect = options.create_effect()
+        self._zone.show = options.report()
         self._apply_latencies(config)
 
     async def on_mdns_service_state_change(

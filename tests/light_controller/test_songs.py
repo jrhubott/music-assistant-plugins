@@ -6,7 +6,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, Mock
 
-from light_controller.adapters.songs import SongLookup, genres_of, song_start_us
+from light_controller.adapters.queue_items import genres_of
+from light_controller.adapters.songs import SongLookup, song_start_us
 from light_controller.engine.audio import BeatEvent
 from music_assistant.models.audio_analysis import AudioAnalysisData
 

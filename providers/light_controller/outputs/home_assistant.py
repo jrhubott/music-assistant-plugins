@@ -53,6 +53,7 @@ class HomeAssistantKind(OutputKind[HomeAssistantSettings]):
         current: HomeAssistantSettings | None,
         others: Sequence[HomeAssistantSettings],
         known: Sequence[HomeAssistantSettings],
+        zone_name: str,
     ) -> HomeAssistantSettings:
         """Ask for the name of the device."""
         if others:

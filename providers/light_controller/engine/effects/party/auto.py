@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Final
 
 from ...audio.state import MusicState
 from ...light import Light
+from ..report import AutoReport, ShowReport
 from ..rgb import RGB, distance, lerp, pick, scale
 from .base import PartyEffect
 from .looks import (
@@ -28,6 +30,7 @@ from .looks import (
 from .scene import Scene
 from .sections import Section, SectionTracker
 from .settings import PartySettings
+from .show import PARTY_WHITE_AMOUNTS
 from .whites import PHRASE_BARS, SLAM_MAX_US, WhiteHits
 
 _CHASE: Final = Chase()
@@ -77,6 +80,28 @@ class PartyAutoEffect(PartyEffect):
         self._tracker: SectionTracker
         self._whites: WhiteHits
         self._forget_looks()
+
+    def report(self, show: ShowReport) -> ShowReport:
+        """Add what was decided for the song."""
+        scene = self._scene
+        if scene is None:
+            return show
+        if self._settings.show.style != "auto":
+            chosen_by = "setting"
+        else:
+            chosen_by = "default" if scene.song_style is None else "song"
+        running = scene.show
+        auto = AutoReport(
+            style=running.style,
+            chosen_by=chosen_by,
+            phase=self._tracker.section.value,
+            effects=tuple(sorted(running.effects)),
+            white_amount=PARTY_WHITE_AMOUNTS[running.amount],
+            strobes=running.strobes,
+            blackout_beats=running.blackout_beats,
+            colors=running.colors,
+        )
+        return replace(show, look=self._look.name, auto=auto)
 
     def reset(self) -> None:
         """Forget the music before a seek."""

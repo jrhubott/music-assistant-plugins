@@ -5,12 +5,14 @@ from __future__ import annotations
 import random
 from abc import abstractmethod
 from collections.abc import Sequence
+from dataclasses import replace
 
 from ...audio.state import MusicState
 from ...color import Color
 from ...light import Light
 from ..base import Effect
 from ..palettes import party_palette
+from ..report import ShowReport
 from ..rgb import RGB, to_color
 from ..room import Room
 from ..spectrum import SmoothSpectrum
@@ -133,6 +135,10 @@ class LookEffect(PartyEffect):
         """
         super().__init__(settings, seed=seed)
         self._look = look
+
+    def report(self, show: ShowReport) -> ShowReport:
+        """Add the look."""
+        return replace(show, look=self._look.name)
 
     def _paint(self, scene: Scene, state: MusicState) -> list[RGB]:
         """Return the look in the colors of the track."""

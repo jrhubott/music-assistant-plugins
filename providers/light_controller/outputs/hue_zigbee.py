@@ -64,6 +64,7 @@ class HueZigbeeKind(OutputKind[HueZigbeeSettings]):
         current: HueZigbeeSettings | None,
         others: Sequence[HueZigbeeSettings],
         known: Sequence[HueZigbeeSettings],
+        zone_name: str,
     ) -> HueZigbeeSettings:
         """Ask for the lamps and check them on the network."""
         if others:

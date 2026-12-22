@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
 from music_assistant_models.enums import ConfigEntryType
 
-from .engine.effects import EFFECTS, Effect, PartySettings, ShowSettings, create_effect
+from .engine.effects import (
+    EFFECTS,
+    Effect,
+    PartySettings,
+    ShowReport,
+    ShowSettings,
+    create_effect,
+)
 from .engine.effects.party.settings import LIGHT_RANGES
 from .engine.effects.party.show import (
     DEFAULT_PARTY_BLACKOUTS,
@@ -49,15 +56,21 @@ class ZoneOptions:
     :param effect: The light show, one of `EFFECTS`.
     :param party: The settings of the party modes.
     :param brightness: 0.0 to 1.0.
+    :param chosen: What the user chose, by name, also where awesome mode overrides it.
     """
 
     effect: str
     party: PartySettings
     brightness: float
+    chosen: Mapping[str, Any]
 
     def create_effect(self) -> Effect:
         """Return the light show."""
         return create_effect(self.effect, self.party)
+
+    def report(self) -> ShowReport:
+        """Return what outputs are told about the light show."""
+        return ShowReport(self.effect, self.chosen)
 
 
 def look_entries() -> list[ConfigEntry]:
@@ -175,7 +188,22 @@ def read_options(config: ProviderConfig) -> ZoneOptions:
             show=show,
         ),
         brightness=1.0 if awesome else max(0, min(100, values[_BRIGHTNESS])) / 100,
+        chosen=_chosen(values),
     )
+
+
+def _chosen(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the settings under the names that are published; only add to them."""
+    effect_keys = {_effect_key(effect) for effect in PARTY_EFFECTS}
+    return {
+        **{
+            key.removeprefix("party_"): value
+            for key, value in values.items()
+            if key not in effect_keys and key != "no_flash_limit"
+        },
+        "effects": {effect: values[_effect_key(effect)] for effect in PARTY_EFFECTS},
+        "flash_limit": not values["no_flash_limit"],
+    }
 
 
 def _effect_key(effect: str) -> str:

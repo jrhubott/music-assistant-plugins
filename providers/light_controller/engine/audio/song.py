@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import bisect
 import itertools
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Final
 
 BREAKDOWN: Final[str] = "breakdown"
@@ -135,6 +135,25 @@ class SongDrop:
     impact: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SongFacts:
+    """
+    What the style of a song was judged by; None where that was not measured.
+
+    :param bpm: Tempo.
+    :param loudness: Loudness of the song in LUFS.
+    :param energy: Perceived energy, 1.0 to 10.0.
+    :param danceability: 0.0 to 1.0.
+    :param reasons: What each measurement added to the score, by name; above zero is harder.
+    """
+
+    bpm: float | None = None
+    loudness: float | None = None
+    energy: float | None = None
+    danceability: float | None = None
+    reasons: Mapping[str, float] = field(default_factory=dict)
+
+
 @dataclass(frozen=True, slots=True)
 class SongMap:
     """What the lights know about a whole song."""
@@ -144,6 +163,7 @@ class SongMap:
     sections: tuple[SongSection, ...]
     drops: tuple[SongDrop, ...]
     vocals: tuple[tuple[float, float], ...]
+    facts: SongFacts = SongFacts()
 
     def section_at(self, position_s: float) -> SongSection:
         """
@@ -212,13 +232,21 @@ def build_song_map(analysis: SongAnalysis) -> SongMap | None:
         else None
     )
     levels = [(first + second) / 2 for first, second in zip(energy, bass or energy, strict=True)]
-    score = _style_score(analysis, energy, bass)
+    reasons = _style_reasons(analysis, energy, bass)
+    score = sum(reasons.values())
     return SongMap(
         style=_style(score),
         score=score,
         sections=_find_sections(levels, edges),
         drops=_find_drops(levels, edges),
         vocals=_find_vocals(analysis.vocal_activity, analysis.duration),
+        facts=SongFacts(
+            bpm=analysis.bpm,
+            loudness=analysis.loudness_integrated,
+            energy=analysis.energy_level,
+            danceability=analysis.danceability,
+            reasons=reasons,
+        ),
     )
 
 
@@ -327,33 +355,38 @@ def _find_vocals(
     return tuple(windows)
 
 
-def _style_score(  # noqa: C901 - one step per measurement
+def _style_reasons(
     analysis: SongAnalysis,
     energy: list[float],
     bass: list[float] | None,
-) -> float:
-    """Score how hard the song hits: tempo, loudness, bass, dynamics, then a genre nudge."""
-    score = 0.0
+) -> dict[str, float]:
+    """Return what makes the song hit hard (above zero) or soft, by name; the sum is its score."""
+    reasons: dict[str, float] = {}
     if (loudness := analysis.loudness_integrated) is not None:
-        score += max(-1.5, min(1.5, (loudness + 12.0) / 3.0))
+        reasons["loudness"] = max(-1.5, min(1.5, (loudness + 12.0) / 3.0))
     if (bpm := analysis.bpm) is not None:
-        if 118.0 <= bpm <= 150.0:
-            score += 1.0
-        elif bpm > 150.0:
-            score += 0.5
-        elif bpm < 90.0:
-            score -= 0.5
+        reasons["tempo"] = _tempo_score(bpm)
     if (share := _bass_share(analysis)) is not None:
-        score += max(-1.0, min(1.0, (share - 0.35) * 4.0))
+        reasons["bass"] = max(-1.0, min(1.0, (share - 0.35) * 4.0))
     if bass is not None and sum(level >= 0.5 for level in bass) >= 0.7 * len(bass):
-        score += 0.5
+        reasons["steady_bass"] = 0.5
     if _percentile(energy, 0.25) < 0.45:
-        score -= 0.75
+        reasons["quiet_parts"] = -0.75
     if (level := analysis.energy_level) is not None:
-        score += (level - 5.5) / 3.0
+        reasons["energy"] = (level - 5.5) / 3.0
     if (danceability := analysis.danceability) is not None:
-        score += (danceability - 0.5) * 2.0
-    return score + _genre_score(analysis.genres)
+        reasons["danceability"] = (danceability - 0.5) * 2.0
+    reasons["genre"] = _genre_score(analysis.genres)
+    return {name: score for name, score in reasons.items() if score}
+
+
+def _tempo_score(bpm: float) -> float:
+    """Score the tempo: that of house and techno counts most."""
+    if 118.0 <= bpm <= 150.0:
+        return 1.0
+    if bpm > 150.0:
+        return 0.5
+    return -0.5 if bpm < 90.0 else 0.0
 
 
 def _style(score: float) -> str:

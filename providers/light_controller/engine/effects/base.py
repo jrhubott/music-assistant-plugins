@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from ..audio.state import MusicState
 from ..color import Color
 from ..light import Light
+from .report import ShowReport
 
 
 class Effect(ABC):
@@ -21,6 +22,14 @@ class Effect(ABC):
         :param state: The music at the moment to show.
         :param lights: The lights of the zone, the same ones in every call.
         """
+
+    def report(self, show: ShowReport) -> ShowReport:
+        """
+        Return what the effect tells about the last frame.
+
+        :param show: What is known already, to add to.
+        """
+        return show
 
     def reset(self) -> None:  # noqa: B027 - only effects with a memory need it
         """Forget what earlier frames left behind, such as after a seek."""
