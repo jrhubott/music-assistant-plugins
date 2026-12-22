@@ -1,0 +1,153 @@
+"""The setup screens of a zone: its name, and a menu to add, change and remove outputs."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, Final
+from uuid import uuid4
+
+from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
+from music_assistant_models.enums import ConfigEntryType
+
+from music_assistant.constants import CONF_PROVIDERS
+from music_assistant.models.setup_flow import SetupFlowError
+
+from .outputs import OUTPUT_KINDS, Output, OutputError, dump_outputs, load_outputs
+from .provider import CONF_OUTPUTS, CONF_ZONE_NAME
+
+if TYPE_CHECKING:
+    from music_assistant.mass import MusicAssistant
+    from music_assistant.models.setup_flow import SetupSession
+
+_ACTION: Final[str] = "action"
+_SAVE: Final[str] = "save"
+_CHANGE: Final[str] = "change"
+_REMOVE: Final[str] = "remove"
+_ADD: Final[str] = "add_"
+
+
+async def run_setup(session: SetupSession) -> None:
+    """
+    Let the user put a zone together, new or existing.
+
+    :param session: The setup session.
+    """
+    stored = session.context.setup_data
+    name = str(stored.get(CONF_ZONE_NAME) or "")
+    outputs = load_outputs(str(stored.get(CONF_OUTPUTS) or ""))
+    errors: dict[str, str | SetupFlowError] = {}
+    while True:
+        name, action = await _ask_menu(session, name, outputs, errors)
+        errors = {}
+        try:
+            if action == _SAVE and outputs:
+                await session.finish({CONF_ZONE_NAME: name, CONF_OUTPUTS: dump_outputs(outputs)})
+                return
+            outputs = await _edit(session, action, outputs)
+        except SetupFlowError as err:
+            errors = {"base": err}
+        except OutputError as err:
+            errors = {"base": str(err)}
+
+
+async def _ask_menu(
+    session: SetupSession,
+    name: str,
+    outputs: Sequence[Output[Any]],
+    errors: dict[str, str | SetupFlowError],
+) -> tuple[str, str]:
+    """Return the name of the zone and what to do next."""
+    actions = [
+        ConfigValueOption(f"{_ADD}{kind.name}", disabled=not await kind.is_available(session.mass))
+        for kind in OUTPUT_KINDS.values()
+    ]
+    if outputs:
+        actions = [
+            ConfigValueOption(_SAVE),
+            *actions,
+            ConfigValueOption(_CHANGE),
+            ConfigValueOption(_REMOVE),
+        ]
+    values = await session.form(
+        [
+            ConfigEntry(key=CONF_ZONE_NAME, type=ConfigEntryType.STRING, value=name or None),
+            ConfigEntry(
+                key=_ACTION,
+                type=ConfigEntryType.STRING,
+                value=actions[0].value,
+                options=actions,
+                expanded_options=True,
+            ),
+        ],
+        step_id="zone" if outputs else "new_zone",
+        errors=errors,
+        translation_params=[", ".join(output.settings.title for output in outputs)],
+    )
+    return str(values[CONF_ZONE_NAME]).strip(), str(values[_ACTION])
+
+
+async def _edit(
+    session: SetupSession, action: str, outputs: list[Output[Any]]
+) -> list[Output[Any]]:
+    """Return the outputs after an action of the menu."""
+    kind = OUTPUT_KINDS.get(action.removeprefix(_ADD))
+    if kind is not None:
+        # the server does not refuse a choice that is shown as disabled
+        if not await kind.is_available(session.mass):
+            raise OutputError(f"{kind.name}_unavailable")
+        return [*outputs, await _configure(session, Output(uuid4().hex[:8], kind, None), outputs)]
+    if not outputs or action not in (_CHANGE, _REMOVE):
+        raise OutputError("no_outputs")
+    chosen = await _choose_output(session, action, outputs)
+    if action == _REMOVE:
+        return [output for output in outputs if output is not chosen]
+    changed = await _configure(session, chosen, outputs)
+    return [changed if output is chosen else output for output in outputs]
+
+
+async def _choose_output(
+    session: SetupSession, action: str, outputs: Sequence[Output[Any]]
+) -> Output[Any]:
+    """Ask for one of the outputs."""
+    by_id = {output.output_id: output for output in outputs}
+    values = await session.form(
+        [
+            ConfigEntry(
+                key="output",
+                type=ConfigEntryType.STRING,
+                value=outputs[0].output_id,
+                options=[
+                    ConfigValueOption(output_id, title=output.settings.title)
+                    for output_id, output in by_id.items()
+                ],
+                expanded_options=True,
+                validate=lambda value: value in by_id,
+            )
+        ],
+        step_id=f"{action}_output",
+    )
+    return by_id[str(values["output"])]
+
+
+async def _configure(
+    session: SetupSession, output: Output[Any], outputs: Sequence[Output[Any]]
+) -> Output[Any]:
+    """Ask for the settings of a new or existing output."""
+    kind = output.kind
+    others = [o.settings for o in outputs if o.kind is kind and o.output_id != output.output_id]
+    elsewhere = [o.settings for o in _stored_outputs(session.mass) if o.kind is kind]
+    # what was set up just now comes first: it is newer than what is stored
+    known = [o.settings for o in outputs if o.kind is kind] + elsewhere
+    settings = await kind.configure(session, output.settings, others, known)
+    return Output(output.output_id, kind, settings)
+
+
+def _stored_outputs(mass: MusicAssistant) -> list[Output[Any]]:
+    """Return the outputs of all zones."""
+    domain = (__package__ or "").rpartition(".")[2]
+    found: list[Output[Any]] = []
+    for config in mass.config.get(CONF_PROVIDERS, {}).values():
+        if config["domain"] == domain:
+            stored = (config.get("setup_data") or {}).get(CONF_OUTPUTS) or ""
+            found += load_outputs(mass.config.decrypt_string(stored))
+    return found

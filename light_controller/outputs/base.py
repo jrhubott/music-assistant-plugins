@@ -1,0 +1,130 @@
+"""The interface of a kind of output, which connects a protocol to the setup screens."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
+from uuid import UUID
+
+if TYPE_CHECKING:
+    from zeroconf.asyncio import AsyncServiceInfo
+
+    from music_assistant.mass import MusicAssistant
+    from music_assistant.models.setup_flow import SetupSession
+
+    from ..engine.outputs import OutputDriver
+
+
+class OutputError(Exception):
+    """An output can not be set up now; the message is a key of the `errors` in strings.json."""
+
+
+class OutputSettings(Protocol):
+    """What the user set for an output: a dataclass that can be stored as JSON."""
+
+    __dataclass_fields__: ClassVar[dict[str, Any]]
+
+    @property
+    def title(self) -> str:
+        """Return the name that the setup screens show for the output."""
+
+
+@dataclass(frozen=True, slots=True)
+class DriverContext:
+    """
+    What drivers can use of the zone they are for.
+
+    :param mass: The Music Assistant server.
+    :param zone_id: Identifies the zone, the same after a restart.
+    """
+
+    mass: MusicAssistant
+    zone_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Output[SettingsT: OutputSettings]:
+    """
+    An output of a zone.
+
+    :param output_id: Identifies it within the zone, also after its settings change.
+    :param kind: What sort of output it is.
+    :param settings: What the user set for it.
+    """
+
+    output_id: str
+    kind: OutputKind[SettingsT]
+    settings: SettingsT
+
+
+class OutputKind[SettingsT: OutputSettings](ABC):
+    """One way to reach lights. To add a protocol, implement this and list it in `OUTPUT_KINDS`."""
+
+    # Its name in stored settings and in strings.json.
+    name: ClassVar[str]
+    # The delay of its lights unless the user sets another.
+    default_latency_ms: ClassVar[int] = 0
+
+    @abstractmethod
+    def load(self, data: Mapping[str, Any]) -> SettingsT:
+        """
+        Return stored settings.
+
+        :param data: The fields of the settings, as they come from JSON.
+        """
+
+    async def is_available(self, mass: MusicAssistant) -> bool:
+        """
+        Return whether an output of this kind can be added now.
+
+        :param mass: The Music Assistant server.
+        """
+        return True
+
+    @abstractmethod
+    async def configure(
+        self,
+        session: SetupSession,
+        current: SettingsT | None,
+        others: Sequence[SettingsT],
+        known: Sequence[SettingsT],
+    ) -> SettingsT:
+        """
+        Ask the user for the settings of an output.
+
+        :param session: The setup session to show forms in.
+        :param current: The settings to change, None for a new output.
+        :param others: The other outputs of this kind in the zone.
+        :param known: All outputs of this kind that are stored, in any zone.
+        :raises OutputError: When there is nothing to set up.
+        """
+
+    def driver_key(self, output: Output[SettingsT]) -> object:
+        """
+        Return what outputs that must share one driver have in common.
+
+        :param output: An output of this kind.
+        """
+        return output.output_id
+
+    @abstractmethod
+    async def create_driver(
+        self, settings: Sequence[SettingsT], context: DriverContext
+    ) -> OutputDriver:
+        """
+        Return a new driver.
+
+        :param settings: The settings of the outputs that share the driver, usually one.
+        :param context: The zone it is for.
+        """
+
+    def rediscovered(self, settings: SettingsT, service: AsyncServiceInfo) -> SettingsT:
+        """
+        Return the settings after a device announced itself, changed when it moved.
+
+        :param settings: The settings of an output.
+        :param service: What was announced on the network.
+        """
+        return settings

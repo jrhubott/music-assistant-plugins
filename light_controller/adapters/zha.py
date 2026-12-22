@@ -73,6 +73,13 @@ class ZhaNetwork:
                 devices[ieee] = ZigbeeDevice(nwk, _name_of(device))
         return ZigbeeNetwork(await self._reachable(hass, url), devices)
 
+    async def is_available(self) -> bool:
+        """Return whether there is a network to stream over."""
+        try:
+            return await _ziggurat_url(self._hass()) is not None
+        except Exception:  # noqa: BLE001 - no answer means that it is not
+            return False
+
     async def lamps(self) -> list[ZhaLamp]:
         """
         Return the lamps that can be streamed to, by area and name.

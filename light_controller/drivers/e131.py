@@ -119,23 +119,35 @@ class E131Driver(TransportDriver[Sequence[Datagram]]):
         :param latency_us: Time until the lights show a frame.
         :raises ValueError: When fixtures overlap or a value is out of range.
         """
-        if not fixtures:
-            raise ValueError("At least one fixture is needed")
-        if not 0 <= priority <= MAX_PRIORITY:
-            raise ValueError(f"The priority must be 0 to {MAX_PRIORITY}")
-        _check_overlap(fixtures)
+        self.check(fixtures, priority=priority)
         self._transport: UdpTransport
-        super().__init__(UdpTransport(PORT, interface=interface))
+        super().__init__(
+            UdpTransport(PORT, interface=interface), DriverCapabilities(_MAX_RATE_HZ, latency_us)
+        )
         self._name = name
         self._fixtures = tuple(fixtures)
         self._lights = tuple(Light(fixture.name, fixture.position) for fixture in fixtures)
-        self._capabilities = DriverCapabilities(_MAX_RATE_HZ, latency_us)
         self._host = host
         self._source_id = source_id.bytes
         self._source_name = _utf8(source_name, 63)
         self._priority = priority
         # the next sequence number of each universe
         self._sequences = {fixture.universe: 0 for fixture in fixtures}
+
+    @staticmethod
+    def check(fixtures: Sequence[Fixture], *, priority: int) -> None:
+        """
+        Check that a driver can be made.
+
+        :param fixtures: The lights.
+        :param priority: The priority among senders.
+        :raises ValueError: When fixtures overlap or a value is out of range.
+        """
+        if not fixtures:
+            raise ValueError("At least one fixture is needed")
+        if not 0 <= priority <= MAX_PRIORITY:
+            raise ValueError(f"The priority must be 0 to {MAX_PRIORITY}")
+        _check_overlap(fixtures)
 
     @property
     def name(self) -> str:
@@ -146,11 +158,6 @@ class E131Driver(TransportDriver[Sequence[Datagram]]):
     def lights(self) -> Sequence[Light]:
         """Return a light per fixture."""
         return self._lights
-
-    @property
-    def capabilities(self) -> DriverCapabilities:
-        """Return the rate of DMX."""
-        return self._capabilities
 
     async def start(self) -> None:
         """Look the device up and start sending."""

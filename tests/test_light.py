@@ -20,12 +20,9 @@ from light_controller.engine.outputs import (
     ColorEncoder,
     DimmerEncoder,
     DriverCapabilities,
-    DriverRegistry,
     RgbEncoder,
     RgbwEncoder,
 )
-
-from .fakes import FakeDriver
 
 LIGHTS = [Light("left", (-1.0, 0.0, 0.0)), Light("right", (1.0, 0.0, 0.0))]
 WHITE = Color(1.0, 1.0, 1.0)
@@ -116,17 +113,6 @@ def test_encoders(encoder: ColorEncoder[bytes], color: Color, expected: bytes) -
 def test_rgb_encoder_refuses_a_bad_order(order: str) -> None:
     with pytest.raises(ValueError, match="order"):
         RgbEncoder(order)
-
-
-def test_registry_creates_drivers_by_kind() -> None:
-    registry = DriverRegistry()
-    registry.register("fake", lambda settings: FakeDriver(settings["name"]))
-    assert registry.kinds == ("fake",)
-    assert registry.create("fake", {"name": "stage"}).name == "stage"
-    with pytest.raises(ValueError, match="already"):
-        registry.register("fake", lambda settings: FakeDriver(settings["name"]))
-    with pytest.raises(ValueError, match="Unknown"):
-        registry.create("laser", {})
 
 
 def test_capabilities_are_checked() -> None:

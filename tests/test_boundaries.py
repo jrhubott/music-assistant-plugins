@@ -65,6 +65,14 @@ def test_provider_packages_have_the_version_of_the_server(package: str, provider
     assert pinned.specifier.contains(importlib.metadata.version(package))
 
 
+def test_the_manifest_accepts_the_packages_of_the_server() -> None:
+    manifest = json.loads((PACKAGE / "manifest.json").read_text())
+    requirements = [Requirement(line) for line in manifest["requirements"]]
+    assert {item.name.replace("-", "_") for item in requirements} == set(PROVIDER_PACKAGES)
+    for item in requirements:
+        assert item.specifier.contains(importlib.metadata.version(item.name))
+
+
 def _check_imports(path: Path, depth: int, allowed: set[str], forbidden: str = "") -> None:
     """Check the imports of a file that may go up `depth` packages."""
     for node in ast.walk(ast.parse(path.read_text())):

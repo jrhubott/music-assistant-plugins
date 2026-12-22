@@ -1,0 +1,14 @@
+{
+  "type": "plugin",
+  "domain": "light_controller",
+  "stage": "alpha",
+  "name": "Light Controller",
+  "description": "Light shows that follow the music, on any mix of Hue lights and E1.31 (DMX) fixtures.",
+  "codeowners": ["@jrhubott"],
+  "provides": ["visualizer"],
+  "depends_on": "sendspin",
+  "requirements": ["hue-entertainment>=0.6.2,<1"],
+  "multi_instance": true,
+  "icon": "lightbulb-multiple",
+  "mdns_discovery": ["_hue._tcp.local."]
+}

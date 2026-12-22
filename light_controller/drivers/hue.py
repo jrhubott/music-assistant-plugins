@@ -48,9 +48,9 @@ class HueDriver[SessionT: HueSession](OutputDriver):
         :param channels: The channel id of each light, in their order.
         :param latency_us: Time until the lights show a frame.
         """
+        super().__init__(DriverCapabilities(_MAX_RATE_HZ, latency_us))
         self._name = name
         self._channels = tuple(channels)
-        self._capabilities = DriverCapabilities(_MAX_RATE_HZ, latency_us)
         self._line: SharedLine | None = None
         self._session: SessionT | None = None
 
@@ -58,11 +58,6 @@ class HueDriver[SessionT: HueSession](OutputDriver):
     def name(self) -> str:
         """Return the display name."""
         return self._name
-
-    @property
-    def capabilities(self) -> DriverCapabilities:
-        """Return the rate and latency."""
-        return self._capabilities
 
     @property
     def is_ready(self) -> bool:

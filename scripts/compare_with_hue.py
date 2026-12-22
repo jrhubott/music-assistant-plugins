@@ -39,7 +39,7 @@ from light_controller.engine.audio import (
 )
 from light_controller.engine.audio.song import SongAnalysis, build_song_map
 from light_controller.engine.color import Color
-from light_controller.engine.effects import EFFECTS, PartySettings, ShowSettings
+from light_controller.engine.effects import HUE_SHOWS, PartySettings, ShowSettings
 from light_controller.engine.effects.classic import FLASHING, SMOOTH
 from light_controller.engine.effects.palettes import cycling_palette, party_palette
 from light_controller.engine.effects.party.show import (
@@ -343,7 +343,7 @@ def _random_analysis(rng: random.Random) -> SongAnalysis:
 def cases() -> Iterator[Case]:
     """Yield the shows to compare."""
     base = Scenario()
-    for effect in EFFECTS:
+    for effect in HUE_SHOWS:
         yield Case(f"{effect}", effect, base)
         yield Case(f"{effect}, no beats", effect, replace(base, seed=2, has_beats=False))
         yield Case(f"{effect}, unknown tracks", effect, replace(base, seed=3, knows_tracks=False))

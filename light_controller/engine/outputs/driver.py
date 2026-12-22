@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..color import Color
 from ..light import Light
@@ -32,6 +32,14 @@ class DriverCapabilities:
 class OutputDriver(ABC):
     """Shows frames on a set of lights over one protocol."""
 
+    def __init__(self, capabilities: DriverCapabilities) -> None:
+        """
+        Initialize the driver.
+
+        :param capabilities: What the driver can do.
+        """
+        self._capabilities = capabilities
+
     @property
     @abstractmethod
     def name(self) -> str:
@@ -43,9 +51,17 @@ class OutputDriver(ABC):
         """Return the lights; the same ones for as long as the driver exists."""
 
     @property
-    @abstractmethod
     def capabilities(self) -> DriverCapabilities:
         """Return what the driver can do; may change while it runs."""
+        return self._capabilities
+
+    def set_latency(self, latency_us: int) -> None:
+        """
+        Change how long the lights take to show a frame, also while the driver runs.
+
+        :param latency_us: The time from sending a frame until the lights show it.
+        """
+        self._capabilities = replace(self._capabilities, latency_us=latency_us)
 
     @property
     @abstractmethod
@@ -79,12 +95,14 @@ class OutputDriver(ABC):
 class TransportDriver[PayloadT](OutputDriver):
     """A driver that packs each frame into one payload for a `Transport`."""
 
-    def __init__(self, transport: Transport[PayloadT]) -> None:
+    def __init__(self, transport: Transport[PayloadT], capabilities: DriverCapabilities) -> None:
         """
         Initialize the driver.
 
         :param transport: What carries the payloads.
+        :param capabilities: What the driver can do.
         """
+        super().__init__(capabilities)
         self._transport = transport
 
     @property

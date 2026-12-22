@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
-from light_controller.engine.effects import EFFECTS, PartySettings, ShowSettings, create_effect
+from light_controller.engine.effects import HUE_SHOWS, PartySettings, ShowSettings, create_effect
 
 from .scenario import FRAME_US, ROOMS, START_US, Scenario, deliver, pipeline
 
@@ -22,7 +22,7 @@ type Show = tuple[str, Scenario, PartySettings]
 def shows() -> dict[str, Show]:
     """Return the recorded shows by name."""
     base = Scenario(seed=21, lights=ROOMS["walls"], covers=("two hues", "many hues"))
-    result: dict[str, Show] = {effect: (effect, base, PartySettings()) for effect in EFFECTS}
+    result: dict[str, Show] = {effect: (effect, base, PartySettings()) for effect in HUE_SHOWS}
     awesome = PartySettings(show=ShowSettings(awesome=True))
     unmapped = Scenario(seed=22, mapped=False, layouts=1, covers=("grey", "one hue"))
     result["awesome"] = ("party_auto", base, awesome)

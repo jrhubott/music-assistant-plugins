@@ -9,6 +9,7 @@ restructured here:
 - light_controller/engine/effects/, except base.py, loudness.py and frequency_color.py
 - light_controller/drivers/hue.py, hue_bridge.py, hue_zigbee.py and shared_line.py
 - light_controller/adapters/zha.py
+- light_controller/options.py and light_controller/strings.json
 
 tests/hue_plugin_frames.npz holds output of the same code.
 

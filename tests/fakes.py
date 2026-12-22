@@ -69,10 +69,11 @@ class FakeDriver(TransportDriver[bytes]):
         max_rate_hz: float = 1000.0,
     ) -> None:
         self.transport = FakeTransport()
-        super().__init__(self.transport)
+        super().__init__(
+            self.transport, DriverCapabilities(max_rate_hz=max_rate_hz, latency_us=latency_us)
+        )
         self._name = name
         self._lights = tuple(Light(f"{name} {index}") for index in range(lights))
-        self._capabilities = DriverCapabilities(max_rate_hz=max_rate_hz, latency_us=latency_us)
         self._encoder = RgbEncoder()
 
     @property
@@ -82,10 +83,6 @@ class FakeDriver(TransportDriver[bytes]):
     @property
     def lights(self) -> Sequence[Light]:
         return self._lights
-
-    @property
-    def capabilities(self) -> DriverCapabilities:
-        return self._capabilities
 
     def _pack(self, colors: Sequence[Color]) -> bytes:
         return b"".join(self._encoder.encode(color) for color in colors)

@@ -1,0 +1,421 @@
+{
+  "manifest": {
+    "description": "Light shows that follow the music, on any mix of Hue lights and E1.31 (DMX) fixtures."
+  },
+  "config_entries": {
+    "zone_name": {
+      "label": "Name",
+      "description": "The name of the light player, such as the room."
+    },
+    "action": {
+      "label": "What next?",
+      "options": {
+        "save": "Save",
+        "add_hue_bridge": "Add an area of a Hue Bridge",
+        "add_hue_zigbee": "Add Hue lamps on ZHA",
+        "add_e131": "Add E1.31 (DMX) lights",
+        "change": "Change lights",
+        "remove": "Remove lights"
+      },
+      "disabled_reasons": {
+        "add_hue_zigbee": "Needs the Home Assistant plugin, with ZHA running on Ziggurat."
+      }
+    },
+    "output": {
+      "label": "Lights"
+    },
+    "bridge": {
+      "label": "Hue Bridge",
+      "options": {
+        "new": "Pair with another bridge"
+      }
+    },
+    "bridge_host": {
+      "label": "IP address of the Hue Bridge"
+    },
+    "area": {
+      "label": "Entertainment area",
+      "description": "Create and arrange areas in the Hue app."
+    },
+    "color_mode": {
+      "label": "Color accuracy",
+      "description": "How colors are sent to the lamps.",
+      "options": {
+        "rgb": "Vivid",
+        "xy": "Accurate"
+      },
+      "option_descriptions": {
+        "rgb": "The widest range of colors; lamps of different models can differ a little (default).",
+        "xy": "The same color on all models, with a smaller range."
+      }
+    },
+    "zigbee_note": {
+      "label": "Zigbee takes one light stream at a time. Do not run Hue Lights Sync or another zone on the same Zigbee network."
+    },
+    "zigbee_name": {
+      "label": "Name",
+      "description": "Leave empty to use the names of the rooms."
+    },
+    "lamps": {
+      "label": "Lamps"
+    },
+    "name": {
+      "label": "Name",
+      "description": "A name for these lights, such as Truss or LED strip."
+    },
+    "host": {
+      "label": "IP address (empty for multicast)",
+      "description": "The controller that receives E1.31."
+    },
+    "universe": {
+      "label": "Universe",
+      "description": "The universe of the first light."
+    },
+    "address": {
+      "label": "DMX address",
+      "description": "The start address of the first light."
+    },
+    "count": {
+      "label": "Number of lights",
+      "description": "Fixtures or pixels in a row, each right after the one before it. Those that do not fit go on in the next universe."
+    },
+    "layout": {
+      "label": "Color channels",
+      "options": {
+        "rgb": "RGB",
+        "rbg": "RBG",
+        "grb": "GRB",
+        "gbr": "GBR",
+        "brg": "BRG",
+        "bgr": "BGR",
+        "rgbw": "RGBW",
+        "dimmer": "Dimmer only"
+      }
+    },
+    "first_channel": {
+      "label": "First color channel",
+      "description": "The channel of the light that its color starts at. Above 1 when it has other channels first."
+    },
+    "spacing": {
+      "label": "Channels per light",
+      "description": "Channels from one light to the next. 0 for as many as each light uses."
+    },
+    "fixed": {
+      "label": "Fixed channels",
+      "description": "Other channels of each light and their values, such as 1=255, 6=32 for a master dimmer."
+    },
+    "priority": {
+      "label": "Priority",
+      "description": "From 0 to 200. Receivers follow the sender with the highest priority."
+    },
+    "awesome": {
+      "label": "Awesome mode",
+      "description": "Gives every song the most it can take: runs Party Auto at full brightness and pushes the style of the song to its limit, from rich color with one white swell for Chill to every effect and strobe for Rave. Overrides every other light setting except the style, the vivid colors, the light latency and the flash limit."
+    },
+    "brightness": {
+      "label": "Brightness",
+      "description": "Overall light brightness (0-100)."
+    },
+    "effect": {
+      "label": "Light show",
+      "description": "What the lights do. All but the first five limit each light to three flashes per second, unless that limit is removed.",
+      "options": {
+        "smooth": "Smooth",
+        "ambient": "Ambient",
+        "flashing": "Flashing",
+        "energetic": "Energetic",
+        "party": "Party",
+        "party_auto": "Party Auto",
+        "chase": "Chase",
+        "shockwave": "Shockwave",
+        "color_slam": "Color Slam",
+        "two_tone": "Two-Tone Clash",
+        "rhythm_section": "Rhythm Section",
+        "confetti": "Confetti",
+        "warm_up": "Warm-Up",
+        "loudness": "Loudness",
+        "frequency": "Dominant frequency"
+      },
+      "option_descriptions": {
+        "smooth": "Spectrum-driven brightness with a slowly drifting palette (default).",
+        "ambient": "Colour cycling only, no brightness modulation.",
+        "flashing": "Brightness pulse on every beat, stronger on downbeats.",
+        "energetic": "Large brightness swings on hits plus fast palette rotation.",
+        "party": "Ignores the album colours and hops between vivid colours, a different one per light, every few beats.",
+        "party_auto": "Follows the song: calm intros, rising builds and a big hit on the drop.",
+        "chase": "Colour runs across the room on the beat and bounces back.",
+        "shockwave": "Each beat bursts from the center of the room outward.",
+        "color_slam": "One bold colour per bar, with a hard change on the downbeat.",
+        "two_tone": "Alternating lights swap two contrasting album colours.",
+        "rhythm_section": "Separate lights follow the kick, the snare and the hi-hats.",
+        "confetti": "Random lights sparkle on hi-hats over a darker base colour.",
+        "warm_up": "Slow, soft colour movement for arrivals and dinner, with no flashing.",
+        "loudness": "The louder the music, the brighter the lights.",
+        "frequency": "The strongest frequency picks the color, from low to high."
+      }
+    },
+    "party_style": {
+      "label": "Party Auto style",
+      "description": "What kind of show Party Auto runs. Automatic looks at the whole song and picks one.",
+      "options": {
+        "auto": "Automatic",
+        "chill": "Chill",
+        "groove": "Groove",
+        "club": "Club",
+        "rave": "Rave"
+      },
+      "option_descriptions": {
+        "auto": "Picks a style per song from its tempo, loudness, bass, dynamics and genre (default).",
+        "chill": "Color movement without strobes or white hits.",
+        "groove": "Color with white accents, for pop, funk and R&B.",
+        "club": "White on the backbeat, blackouts and drop strobes, for house and dance.",
+        "rave": "Every effect, for techno, drum and bass and hard EDM."
+      }
+    },
+    "party_intensity": {
+      "label": "Party Auto intensity",
+      "description": "How hard Party Auto hits. Songs in the Chill style stay soft at every intensity.",
+      "options": {
+        "classic": "Classic",
+        "normal": "Normal",
+        "hard": "Hard",
+        "brutal": "Brutal"
+      },
+      "option_descriptions": {
+        "classic": "The original Party Auto, without the new effects.",
+        "normal": "A few white hits.",
+        "hard": "Frequent white hits that come out of the dark (default).",
+        "brutal": "Each style runs the effects of the next harder one."
+      }
+    },
+    "party_white_amount": {
+      "label": "White hits",
+      "description": "How often Party Auto hits with white. Smaller sections of a song get one step less.",
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "max": "Maximum"
+      },
+      "option_descriptions": {
+        "low": "At the end of long phrases.",
+        "medium": "During half of each peak.",
+        "high": "All through the peaks (default).",
+        "max": "All through the peaks and grooves."
+      }
+    },
+    "party_strobes": {
+      "label": "Strobes",
+      "description": "When Party Auto strobes in white. Three flashes per second at most, unless the flash limit is removed.",
+      "options": {
+        "off": "Off",
+        "drops": "Drops",
+        "peaks": "Drops and peaks"
+      },
+      "option_descriptions": {
+        "off": "Never.",
+        "drops": "On drops (default).",
+        "peaks": "On drops, and at the end of each phrase in a peak."
+      }
+    },
+    "party_blackouts": {
+      "label": "Blackouts",
+      "description": "How long the room goes dark right before a drop.",
+      "options": {
+        "off": "Off",
+        "short": "Short",
+        "long": "Long"
+      },
+      "option_descriptions": {
+        "off": "A short dip instead.",
+        "short": "One beat (default).",
+        "long": "Two beats."
+      }
+    },
+    "party_colors": {
+      "label": "Colors per song",
+      "description": "How many colors Party Auto uses in one song. White hits come on top.",
+      "options": {
+        "auto": "Automatic",
+        "one": "One",
+        "two": "Two",
+        "all": "All"
+      },
+      "option_descriptions": {
+        "auto": "Two, or all at the Classic intensity (default).",
+        "one": "One color and its darker shade.",
+        "two": "A lead color and a contrasting one.",
+        "all": "The whole palette."
+      }
+    },
+    "party_handoff": {
+      "label": "Blend into the next song",
+      "description": "During a crossfade the colors of the next song move across the room. Its first loud bar then gets a hit, except in Chill songs. Not used at the Classic intensity."
+    },
+    "party_light_range": {
+      "label": "Party Auto light range",
+      "description": "How bright Party Auto runs between its big moments.",
+      "options": {
+        "moody": "Moody",
+        "balanced": "Balanced",
+        "bright": "Bright"
+      },
+      "option_descriptions": {
+        "moody": "Darker rooms with strong contrast on the hits.",
+        "balanced": "Bright loud sections and dark breakdowns (default).",
+        "bright": "Keeps the room lit, with darkness only in the quietest moments."
+      }
+    },
+    "party_full_white": {
+      "label": "Full-power white hits",
+      "description": "Run Party Auto's white flashes and blinders at 100% instead of 85%. Colors stay at 85% to keep them accurate."
+    },
+    "party_vivid_colors": {
+      "label": "Vivid colors",
+      "description": "Party Auto and Awesome mode use vivid, fully saturated colors in a random order instead of the album colors. The colors change with every track. Covers without any color always get them."
+    },
+    "party_color_hop": {
+      "label": "Color hop",
+      "description": "Party Auto also uses a color hop look in grooves and peaks: each light shows its own color, fading to the next one every 8 beats, with a pulse on the beat."
+    },
+    "party_effect_backbeat": {
+      "label": "Effect: Backbeat",
+      "description": "White hits on beats two and four. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_double_tap": {
+      "label": "Effect: Double tap",
+      "description": "Two quick white hits at the start of a phrase. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_kick_hits": {
+      "label": "Effect: Kick accents",
+      "description": "A white hit on kicks and snares that are much harder than the rest. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_white_ring": {
+      "label": "Effect: White shockwave",
+      "description": "A white ring that bursts from the center of the room every fourth bar. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_white_build": {
+      "label": "Effect: White build",
+      "description": "Builds bleed from color to white, with hits that speed up toward the drop. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_hard_cut": {
+      "label": "Effect: Hard cuts",
+      "description": "The whole room snaps between one color and near darkness on the beat. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_white_swap": {
+      "label": "Effect: White swap",
+      "description": "Alternating lights trade white and a deep color on the beat. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "party_effect_dark_gaps": {
+      "label": "Effect: Dark gaps",
+      "description": "Keeps the room darker between hits, so the white stands out. Automatic follows the style and intensity.",
+      "options": {
+        "auto": "Automatic",
+        "always": "Always",
+        "never": "Never"
+      }
+    },
+    "no_flash_limit": {
+      "label": "Remove the flash limit",
+      "description": "Warning: fast flashing light can cause seizures in people with photosensitive epilepsy, including people who never had one. This removes the limit of three flashes per second per light from the light shows that have it, and makes strobes much faster. Leave it off unless you are sure about everyone in the room."
+    },
+    "latency": {
+      "label": "Delay of {0} (ms)",
+      "description": "How long these lights take to show a change. Increase it if they lag the music, decrease it if they run ahead of it."
+    }
+  },
+  "setup_flow": {
+    "new_zone": {
+      "title": "New light zone",
+      "description": "A zone is one light player. It can mix Hue lights and E1.31 lights. Name it and add the first lights."
+    },
+    "zone": {
+      "title": "Light zone",
+      "description": "Lights in this zone: {0}. Nothing changes until you save."
+    },
+    "change_output": {
+      "title": "Change lights"
+    },
+    "remove_output": {
+      "title": "Remove lights"
+    },
+    "hue_bridge": {
+      "title": "Choose a Hue Bridge",
+      "description": "These bridges are paired already."
+    },
+    "hue_pair": {
+      "title": "Pair with your Hue Bridge",
+      "description": "Enter your Hue Bridge IP address, press the round link button on top of the bridge, then continue within 30 seconds."
+    },
+    "hue_pairing": {
+      "title": "Pairing with the Hue Bridge",
+      "progress_text": "Press the round link button on top of your Hue Bridge now..."
+    },
+    "hue_areas": {
+      "title": "Reading the areas",
+      "progress_text": "Reading the entertainment areas of the Hue Bridge..."
+    },
+    "hue_area": {
+      "title": "Choose the area"
+    },
+    "hue_zigbee": {
+      "title": "Choose the lamps",
+      "description": "These lamps are lit together as one group of the zone."
+    },
+    "hue_zigbee_check": {
+      "title": "Checking the lamps",
+      "progress_text": "Connecting to Ziggurat and checking the chosen lamps..."
+    },
+    "e131": {
+      "title": "E1.31 lights",
+      "description": "A light, or a row of the same lights or pixels. Add more rows for other lights."
+    }
+  },
+  "errors": {
+    "button_not_pressed": "The link button was not pressed in time. Press the round button on top of your Hue Bridge, then try again.",
+    "bridge_unreachable": "The Hue Bridge did not answer or no longer accepts this app. Check the address and pair again.",
+    "bridge_in_use": "This zone already uses that bridge. A bridge can light one area at a time, so choose an area with all the lamps.",
+    "no_hue_areas": "The bridge has no entertainment area with lamps. Create one in the Hue app first.",
+    "zigbee_in_use": "This zone already has lamps on ZHA. Change those to add more.",
+    "hue_zigbee_unavailable": "ZHA on Ziggurat is not available. Connect the Home Assistant plugin first.",
+    "zha_unavailable": "ZHA on Ziggurat is not available. Connect the Home Assistant plugin first.",
+    "no_zigbee_lamps": "No Hue lamps that support light sync were found in ZHA.",
+    "ziggurat_unreachable": "Could not reach Ziggurat. If Music Assistant does not run as a Home Assistant add-on, make sure it can reach port 9999 on Home Assistant.",
+    "no_outputs": "Add lights first."
+  }
+}

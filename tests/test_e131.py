@@ -6,6 +6,7 @@ import asyncio
 import socket
 import struct
 from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -71,6 +72,14 @@ class Receiver:
         await asyncio.sleep(0.02)
         with pytest.raises(BlockingIOError):
             self._sock.recv(2048)
+        return found
+
+    def waiting(self) -> list[Packet]:
+        """Return the packets that arrived since the last call."""
+        found = []
+        with suppress(BlockingIOError):
+            while True:
+                found.append(Packet(self._sock.recv(2048)))
         return found
 
     def close(self) -> None:

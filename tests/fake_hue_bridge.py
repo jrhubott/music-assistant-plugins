@@ -15,6 +15,7 @@ APP_KEY = "test-app"
 CLIENT_KEY = "00112233445566778899aabbccddeeff"
 AREA_ID = "11111111-2222-3333-4444-555555555555"
 OTHER_AREA_ID = "99999999-2222-3333-4444-555555555555"
+BRIDGE_ID = "001788FFFE000001"
 _PATH = "/clip/v2/resource/entertainment_configuration"
 
 
@@ -26,11 +27,14 @@ class FakeHueBridge:
         self.actions: list[tuple[str, str]] = []
         self.fail_starts = 0
         self.start_delay_s = 0.0
+        self.button_pressed = True
         app = web.Application()
         app.router.add_get(_PATH, self._list)
         app.router.add_get(_PATH + "/{area}", self._get)
         app.router.add_put(_PATH + "/{area}", self._put)
         app.router.add_get("/clip/v2/resource/{kind}", self._empty)
+        app.router.add_post("/api", self._pair)
+        app.router.add_get("/api/config", self._config)
         self._server = TestServer(app)
 
     @property
@@ -44,7 +48,16 @@ class FakeHueBridge:
         await self._server.close()
 
     def _describe(self, area: str) -> dict[str, Any]:
-        return {"id": area, "status": "active" if area in self.active else "inactive"}
+        channels = [
+            {"channel_id": index, "position": {"x": x, "y": 0.5, "z": 0.0}}
+            for index, x in enumerate((-1.0, 1.0))
+        ]
+        return {
+            "id": area,
+            "metadata": {"name": "Den" if area == AREA_ID else "Hall"},
+            "status": "active" if area in self.active else "inactive",
+            "channels": channels,
+        }
 
     async def _list(self, request: web.Request) -> web.Response:
         return web.json_response({"data": [self._describe(a) for a in (AREA_ID, OTHER_AREA_ID)]})
@@ -70,6 +83,15 @@ class FakeHueBridge:
             raise web.HTTPForbidden
         self.active.add(area)
         return web.json_response({"data": []})
+
+    async def _pair(self, request: web.Request) -> web.Response:
+        if not self.button_pressed:
+            return web.json_response([{"error": {"type": 7, "description": "not pressed"}}])
+        assert (await request.json())["generateclientkey"]
+        return web.json_response([{"success": {"username": APP_KEY, "clientkey": CLIENT_KEY}}])
+
+    async def _config(self, request: web.Request) -> web.Response:
+        return web.json_response({"name": "Bridge", "bridgeid": BRIDGE_ID})
 
     async def _empty(self, request: web.Request) -> web.Response:
         return web.json_response({"data": []})

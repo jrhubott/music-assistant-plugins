@@ -14,7 +14,7 @@ check() {
   local env=$1
   echo "== $env"
   "$env/bin/python" -m mypy --python-executable "$env/bin/python" --cache-dir "$env/.mypy_cache"
-  "$env/bin/python" -m pytest -q -o "cache_dir=$env/.pytest_cache"
+  "$env/bin/python" -m pytest -q -n 5 -o "cache_dir=$env/.pytest_cache"
 }
 
 check .venv > .venv/check.log 2>&1 &
