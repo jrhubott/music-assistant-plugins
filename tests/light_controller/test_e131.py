@@ -146,10 +146,13 @@ async def test_fixtures_share_and_span_universes(receiver: Receiver) -> None:
 async def test_every_universe_counts_its_own_packets(receiver: Receiver) -> None:
     driver = _driver(Fixture("a", 1, 1), Fixture("b", 2, 1))
     await driver.start()
+    packets: list[Packet] = []
     for _ in range(258):
         driver.send([RED, RED])
         await asyncio.sleep(0)
-    packets = await receiver.packets(516)
+        # read along: the socket drops what does not fit in its buffer
+        packets += receiver.waiting()
+    packets += await receiver.packets(516 - len(packets))
     for universe in (1, 2):
         numbers = [packet.sequence for packet in packets if packet.universe == universe]
         assert numbers == [*range(256), 0, 1]
