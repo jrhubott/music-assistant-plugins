@@ -1,4 +1,4 @@
-"""The interface of an output driver, the one thing a new protocol has to implement."""
+"""The interfaces of the output drivers, the one thing a new protocol has to implement."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from ..audio.state import MusicState
 from ..color import Color
+from ..frames.frame import Frame
 from ..light import Light
 from .transport import Transport
 
@@ -29,8 +31,8 @@ class DriverCapabilities:
             raise ValueError("max_rate_hz must be above 0 and latency_us 0 or more")
 
 
-class OutputDriver(ABC):
-    """Shows frames on a set of lights over one protocol."""
+class Driver(ABC):
+    """Brings frames to whatever is at the other end of one protocol."""
 
     def __init__(self, capabilities: DriverCapabilities) -> None:
         """
@@ -46,9 +48,9 @@ class OutputDriver(ABC):
         """Return the display name, for logs."""
 
     @property
-    @abstractmethod
     def lights(self) -> Sequence[Light]:
-        """Return the lights; the same ones for as long as the driver exists."""
+        """Return the lights; the same ones for as long as the driver exists, none by default."""
+        return ()
 
     @property
     def capabilities(self) -> DriverCapabilities:
@@ -80,6 +82,31 @@ class OutputDriver(ABC):
         """
 
     @abstractmethod
+    def show(self, frame: Frame) -> None:
+        """
+        Bring a frame out; never blocks, and does nothing when the driver is not ready.
+
+        :param frame: The frame, with only the colors of this driver's lights.
+        """
+
+    @abstractmethod
+    async def close(self) -> None:
+        """Give the lights back as they were, where the protocol can; safe to call repeatedly."""
+
+
+class OutputDriver(Driver):
+    """A driver of lights, which shows the colors of each frame."""
+
+    @property
+    @abstractmethod
+    def lights(self) -> Sequence[Light]:
+        """Return the lights; the same ones for as long as the driver exists."""
+
+    def show(self, frame: Frame) -> None:
+        """Show the colors."""
+        self.send(frame.colors)
+
+    @abstractmethod
     def send(self, colors: Sequence[Color]) -> None:
         """
         Show colors; never blocks, and does nothing when the driver is not ready.
@@ -87,9 +114,21 @@ class OutputDriver(ABC):
         :param colors: One color per light, in the order of `lights`.
         """
 
+
+class MusicDriver(Driver):
+    """A driver without lights, which shares the music itself with other systems."""
+
+    def show(self, frame: Frame) -> None:
+        """Share the music."""
+        self.publish(frame.music)
+
     @abstractmethod
-    async def close(self) -> None:
-        """Give the lights back as they were, where the protocol can; safe to call repeatedly."""
+    def publish(self, music: MusicState) -> None:
+        """
+        Share the music; never blocks, and does nothing when the driver is not ready.
+
+        :param music: The music when the frame is heard. Only its parts can be relied on.
+        """
 
 
 class TransportDriver[PayloadT](OutputDriver):

@@ -7,7 +7,7 @@ import logging
 from collections import deque
 
 from ..frames.frame import Frame
-from .driver import OutputDriver
+from .driver import Driver
 
 LOGGER = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class OutputRunner:
     need them.
     """
 
-    def __init__(self, driver: OutputDriver, *, first_retry_s: float = _FIRST_RETRY_S) -> None:
+    def __init__(self, driver: Driver, *, first_retry_s: float = _FIRST_RETRY_S) -> None:
         """
         Initialize the runner.
 
@@ -91,7 +91,7 @@ class OutputRunner:
         interval_us = round(1_000_000 / capabilities.max_rate_hz)
         self._next_send_us = max(planned_us + interval_us, now_us)
         try:
-            self.driver.send(self._frames.popleft().colors)
+            self.driver.show(self._frames.popleft())
         except Exception:
             LOGGER.exception("Output '%s' failed to send; restarting it", self.driver.name)
             self._failed.set()

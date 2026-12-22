@@ -173,8 +173,8 @@ async def test_close_turns_off_and_ends_the_stream(receiver: Receiver) -> None:
 async def test_multicast_goes_to_the_group_of_the_universe(monkeypatch: pytest.MonkeyPatch) -> None:
     driver = _driver(Fixture("a", 1, 1), Fixture("b", 63_999, 1), host=None)
     sent: list[Datagram] = []
-    monkeypatch.setattr(driver._transport, "send", sent.extend)
-    monkeypatch.setattr(type(driver._transport), "is_open", True)
+    monkeypatch.setattr(driver._stream._transport, "send", sent.extend)
+    monkeypatch.setattr(type(driver._stream._transport), "is_open", True)
     driver.send([RED, RED])
     assert [host for host, _ in sent] == ["239.255.0.1", "239.255.249.255"]
     assert multicast_group(256) == "239.255.1.0"

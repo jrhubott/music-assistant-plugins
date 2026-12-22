@@ -12,7 +12,15 @@ from music_assistant_models.enums import ConfigEntryType
 from music_assistant.constants import CONF_PROVIDERS
 from music_assistant.models.setup_flow import SetupFlowError
 
-from .outputs import OUTPUT_KINDS, Output, OutputError, dump_outputs, load_outputs
+from .outputs import (
+    OUTPUT_KINDS,
+    DriverContext,
+    Output,
+    OutputError,
+    clean_up,
+    dump_outputs,
+    load_outputs,
+)
 from .provider import CONF_OUTPUTS, CONF_ZONE_NAME
 
 if TYPE_CHECKING:
@@ -34,7 +42,7 @@ async def run_setup(session: SetupSession) -> None:
     """
     stored = session.context.setup_data
     name = str(stored.get(CONF_ZONE_NAME) or "")
-    outputs = load_outputs(str(stored.get(CONF_OUTPUTS) or ""))
+    before = outputs = load_outputs(str(stored.get(CONF_OUTPUTS) or ""))
     errors: dict[str, str | SetupFlowError] = {}
     while True:
         name, action = await _ask_menu(session, name, outputs, errors)
@@ -42,6 +50,12 @@ async def run_setup(session: SetupSession) -> None:
         try:
             if action == _SAVE and outputs:
                 await session.finish({CONF_ZONE_NAME: name, CONF_OUTPUTS: dump_outputs(outputs)})
+                if session.context.instance_id is not None:
+                    kept = {output.output_id for output in outputs}
+                    await clean_up(
+                        (output for output in before if output.output_id not in kept),
+                        DriverContext.of(session.mass, session.context.instance_id),
+                    )
                 return
             outputs = await _edit(session, action, outputs)
         except SetupFlowError as err:

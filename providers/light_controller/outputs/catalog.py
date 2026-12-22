@@ -3,18 +3,30 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Final
 
-from ..engine.outputs import OutputDriver
+from ..engine.outputs import Driver
 from .base import DriverContext, Output, OutputKind
 from .e131 import E131Kind
+from .e131_music import E131MusicKind
+from .home_assistant import HomeAssistantKind
 from .hue_bridge import HueBridgeKind
 from .hue_zigbee import HueZigbeeKind
 
+LOGGER = logging.getLogger(__name__)
+
 OUTPUT_KINDS: Final[dict[str, OutputKind[Any]]] = {
-    kind.name: kind for kind in (HueBridgeKind(), HueZigbeeKind(), E131Kind())
+    kind.name: kind
+    for kind in (
+        HueBridgeKind(),
+        HueZigbeeKind(),
+        E131Kind(),
+        E131MusicKind(),
+        HomeAssistantKind(),
+    )
 }
 
 
@@ -43,7 +55,7 @@ class DriverPlan:
         """Return the kind of its outputs."""
         return self.outputs[0].kind
 
-    async def create(self, context: DriverContext) -> OutputDriver:
+    async def create(self, context: DriverContext) -> Driver:
         """
         Return the driver.
 
@@ -62,6 +74,20 @@ def driver_plans(outputs: Iterable[Output[Any]]) -> list[DriverPlan]:
     for output in outputs:
         groups.setdefault((output.kind.name, output.kind.driver_key(output)), []).append(output)
     return [DriverPlan(tuple(group)) for group in groups.values()]
+
+
+async def clean_up(outputs: Iterable[Output[Any]], context: DriverContext) -> None:
+    """
+    Clean up after outputs that the user took away; never raises.
+
+    :param outputs: The outputs that are gone.
+    :param context: The zone they were for.
+    """
+    for output in outputs:
+        try:
+            await output.kind.removed(output.settings, context)
+        except Exception as err:  # noqa: BLE001 - what is left behind does no harm
+            LOGGER.warning("Could not clean up after '%s': %s", output.settings.title, err)
 
 
 def dump_outputs(outputs: Sequence[Output[Any]]) -> str:

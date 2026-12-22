@@ -18,6 +18,9 @@ CALM: Final[str] = "calm"
 GROOVE: Final[str] = "groove"
 PEAK: Final[str] = "peak"
 
+# From soft to hard.
+STYLES: Final[tuple[str, ...]] = ("chill", "groove", "club", "rave")
+
 _MIN_BARS: Final[int] = 8
 _WINDOW_BARS: Final[int] = 4
 _MIN_SECTION_BARS: Final[int] = 4

@@ -340,6 +340,79 @@ async def test_hue_lamps_on_zha(
         await ziggurat.close()
 
 
+async def test_sharing_the_music(
+    mass: MusicAssistant, monkeypatch: pytest.MonkeyPatch, receiver: Receiver
+) -> None:
+    wizard = Wizard(mass)
+    await wizard.add()
+    _use_receiver(monkeypatch, receiver)
+    assert wizard.options("action")["add_home_assistant"] is False
+    hass = FakeHass()
+    find = mass.get_provider
+    monkeypatch.setattr(
+        mass, "get_provider", lambda name, *a, **k: hass if name == "hass" else find(name, *a, **k)
+    )
+    # a zone can do without lights
+    await wizard.choose("add_home_assistant")
+    await wizard.submit("home_assistant", name="Patio music")
+    await wizard.choose("add_home_assistant")
+    assert wizard.step.errors == {"base": "home_assistant_in_use"}
+    await wizard.choose("add_e131_music")
+    good = {"name": "QLC+", "host": "127.0.0.1", "universe": 9, "address": 11, "priority": 100}
+    for values, field in (
+        ({"universe": 0}, "universe"),
+        ({"address": 471}, "address"),
+        ({"priority": 201}, "priority"),
+    ):
+        await wizard.submit("e131_music", **(good | values))
+        assert "must be" in wizard.step.errors[field]
+    await wizard.submit("e131_music", **good)
+    await wizard.choose("add_e131_music")
+    await wizard.submit("e131_music", **good)
+    assert "QLC+" in wizard.step.errors["universe"]
+    await wizard.submit("e131_music", **(good | {"universe": 10}))
+    await wizard.choose("save")
+    provider = await _zone_of(mass, wizard.instance_id)
+    assert provider._zone.lights == ()
+    assert hass.published == {}
+
+    await _play(provider)
+    await until(
+        lambda: any(p.universe == 9 and p.slots[10] and p.slots[11] for p in receiver.waiting())
+    )
+    await until(lambda: len(hass.published) == 2)
+    [config, state] = sorted(hass.published)
+    assert json.loads(hass.published[config])["device"]["name"] == "Patio music"
+    await until(lambda: json.loads(hass.published[state])["loudness"] > 0)
+
+    # taking the output away takes the device out of Home Assistant
+    await wizard.reconfigure(provider.instance_id)
+    await wizard.choose("remove")
+    await wizard.submit("remove_output", output=provider.outputs[0].output_id)
+    await wizard.choose("save")
+    await until(lambda: hass.published == {config: "", state: ""})
+
+
+async def test_removing_the_zone_removes_the_device(
+    mass: MusicAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hass = FakeHass()
+    find = mass.get_provider
+    monkeypatch.setattr(
+        mass, "get_provider", lambda name, *a, **k: hass if name == "hass" else find(name, *a, **k)
+    )
+    wizard = Wizard(mass)
+    await wizard.add()
+    await wizard.choose("add_home_assistant")
+    await wizard.submit("home_assistant", name="Patio music")
+    await wizard.choose("save")
+    provider = await _zone_of(mass, wizard.instance_id)
+    await _play(provider)
+    await until(lambda: len(hass.published) == 2)
+    await mass.config.remove_provider_config(provider.instance_id)
+    assert list(hass.published.values()) == ["", ""]
+
+
 async def test_settings_apply_while_the_lights_run(mass: MusicAssistant) -> None:
     wizard = Wizard(mass)
     await wizard.add()
@@ -413,6 +486,10 @@ async def test_every_screen_has_its_texts(mass: MusicAssistant) -> None:
     assert steps | {"change_output", "remove_output"} == set(texts["setup_flow"])
     raised = set(re.findall(r'OutputError\("(\w+)"\)|error = "(\w+)"|"base": "(\w+)"', source))
     slugs = {slug for found in raised for slug in found if slug}
-    assert slugs | {"hue_zigbee_unavailable"} >= set(texts["errors"]) >= slugs
+    assert (
+        slugs | {"hue_zigbee_unavailable", "home_assistant_unavailable"}
+        >= set(texts["errors"])
+        >= slugs
+    )
     fields = set(re.findall(r'(?:key=|number\()"(\w+)"', source)) - {"lamp"}
     assert fields <= set(texts["config_entries"])

@@ -1,10 +1,11 @@
 # Light Controller
 
-Drives lights from the music that [Music Assistant](https://music-assistant.io) plays. One zone can
-mix several kinds of output, and new protocols plug in as drivers.
+Drives lights from the music that [Music Assistant](https://music-assistant.io) plays, and shares what
+it hears with lighting consoles and Home Assistant. One zone can mix several kinds of output, and new
+protocols plug in as drivers.
 
-**Status:** early development. The plugin works in Music Assistant, with its setup screens and
-settings, but has only been tested against simulated devices, not real lights.
+**Status:** early development. The Hue Bridge output runs on real lights; the others have only been
+tested against simulated devices.
 
 ## Use
 
@@ -19,6 +20,9 @@ another zone.
 - E1.31: a light, or a row of the same lights or pixels, with its universe and address. A row that
   does not fit goes on in the next universe. Lights that go to the same receiver can share a
   universe.
+- Music data over E1.31: for a console or software such as QLC+ that runs its own show. See
+  [Music data](#music-data).
+- Music data to Home Assistant: a device with sensors for automations.
 
 The settings of an instance choose the light show, the brightness and the delay of each output.
 They apply while the music plays.
@@ -28,6 +32,7 @@ They apply while the music plays.
 ```text
 AUDIO   AudioSource -> timed queue -> AnalysisStage[] -> MusicState
 LIGHTS  MusicState -> Effect -> FrameStage[] -> OutputDriver[] (ColorEncoder -> Transport)
+DATA    MusicState -> MusicDriver[]
 ```
 
 - `engine/` holds all of the above. It never imports Music Assistant or
@@ -36,7 +41,7 @@ LIGHTS  MusicState -> Effect -> FrameStage[] -> OutputDriver[] (ColorEncoder -> 
 - `adapters/` is the only code that touches Music Assistant and Sendspin. `SendspinSource` joins as
   a light player and reports the music; `SongLookup` finds the stored analysis of the whole song,
   and `TrackFollower` tells which track plays and which one takes over. `ZhaNetwork` finds the Hue
-  lamps of ZHA in Home Assistant.
+  lamps of ZHA in Home Assistant, and `HassMqtt` publishes on its MQTT.
 - `outputs/` connects the drivers to the setup screens. An `OutputKind` asks for the
   settings of its protocol, stores them and makes the driver; `setup_flow.py` and `provider.py` only
   know that interface.
@@ -52,7 +57,9 @@ LIGHTS  MusicState -> Effect -> FrameStage[] -> OutputDriver[] (ColorEncoder -> 
 | A light show | `Effect`, then name it in `EFFECTS` | `engine/effects/` |
 | A look of the party modes | `Look`, then add it to `PartyAutoEffect` or `EFFECTS` | `engine/effects/party/` |
 | A correction on every frame | `FrameStage` | `engine/frames/` |
-| A protocol or device | `OutputDriver` | `drivers/` |
+| A protocol or device with lights | `OutputDriver` | `drivers/` |
+| A system that takes the music itself | `MusicDriver` | `drivers/` |
+| A value for consoles | `Signal`, at the end of `SIGNALS` | `engine/signals.py` |
 | Its setup screens | `OutputKind`, then list it in `OUTPUT_KINDS` | `outputs/` |
 
 ## Outputs
@@ -60,6 +67,8 @@ LIGHTS  MusicState -> Effect -> FrameStage[] -> OutputDriver[] (ColorEncoder -> 
 | Driver | Lights | Notes |
 |---|---|---|
 | `E131Driver` | DMX fixtures and LED controllers on E1.31 (sACN) | Any number of universes, by multicast or to one host. A `Fixture` sets its address, channel order and fixed channels. |
+| `E131MusicDriver` | None | Sends the [music data](#music-data) as DMX values. |
+| `HomeAssistantDriver` | None | Announces a device over MQTT. |
 | `HueBridgeDriver` | An entertainment area of a Hue bridge | Uses the encrypted stream of the bridge. |
 | `HueZigbeeDriver` | Hue lamps on ZHA, without a bridge | Needs ZHA to run on Ziggurat. Other brands do not support this stream. |
 
@@ -69,6 +78,51 @@ do not run the Hue plugin of Music Assistant on the same bridge or network at th
 
 On closing, the Hue drivers give the lights back as they were. The E1.31 driver turns its lights
 off and announces the end of its stream, so a console with a lower priority can take over.
+
+## Music data
+
+These outputs share the music instead of colors. A zone can have them next to lights or on their own.
+
+### E1.31
+
+The values go out 30 times per second while music plays, on 43 channels from the address you choose.
+Use a universe that no lights use. Channels keep their place in later versions; new ones are added at
+the end.
+
+| Channel | Value | 0 to 255 |
+|---|---|---|
+| 1 | Playing | 255 while the zone runs |
+| 2 | Loudness | Follows every hit |
+| 3 | Energy | Loudness over several seconds |
+| 4 | Trend | 128 is steady, above it builds, below it fades |
+| 5, 6, 7 | Bass, mid, treble | |
+| 8 | Hit | Jumps on a sudden sound, then fades |
+| 9 | Beat | Jumps to 255 on each beat, then fades |
+| 10 | Bar | The same, on the first beat of a bar only |
+| 11, 12 | Beat and bar progress | Rises from 0 to 255 |
+| 13 | Beat number | 1 for the first beat of the bar, 0 when unknown |
+| 14 | Tempo | Beats per minute |
+| 15, 16 | Dominant frequency | Its place from 60 Hz to 4 kHz, and its strength |
+| 17 | Section | 0 unknown, 50 breakdown, 100 calm, 150 groove, 200 peak |
+| 18 | Vocals | 255 while someone sings |
+| 19 | Build-up | Rises from 0 to 255 toward a drop |
+| 20 | Drop | Jumps to 255 on a drop, then fades for a second |
+| 21 to 23 | Primary cover color | Red, green, blue |
+| 24 to 26 | Accent cover color | Red, green, blue |
+| 27 to 43 | Frequency bands | From low to high |
+
+Channels 17 to 20 need a song that Music Assistant has analyzed; without that they stay at 0. When
+the music ends, all channels go to 0 and the stream ends.
+
+### Home Assistant
+
+Needs the Home Assistant plugin, and MQTT in Home Assistant; Music Assistant itself needs no broker
+settings. The device appears the first time music plays and has sensors for playing, loudness, tempo,
+section, style, vocals, build-up and the two cover colors. They change at most twice per second, and
+small changes of loudness and tempo are left out, because Home Assistant stores every change. Beats are
+too fast for it: use E1.31 for those.
+
+Removing the output, or the zone, removes the device.
 
 ## Light shows
 

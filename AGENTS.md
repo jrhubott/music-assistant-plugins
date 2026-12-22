@@ -37,7 +37,9 @@ Paths are relative to `providers/light_controller/`, and those of tests to the r
 - `manifest.json` must accept the version of a package that each supported server installs.
 - `scripts/install.py` runs in the build of the server images: only use what the server has.
 - Prefer small interfaces and composition. A zone must never check which protocol a driver speaks.
-- Every output driver must pass the shared checks in `tests/light_controller/driver_contract.py`,
+- The places in `SIGNALS` are public: consoles are programmed for them. Never move or remove one; add
+  new ones at the end, and to the table in the README.
+- Every driver must pass the shared checks in `tests/light_controller/driver_contract.py`,
   and be tested against a simulated device.
 - Tests never contact real lights. ZHA's network settings hold the network key: never log them.
 - Times are integer microseconds on the clock of the audio source; levels are 0.0 to 1.0.

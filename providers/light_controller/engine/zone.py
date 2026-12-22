@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
+from dataclasses import replace
 
 from .audio.events import FeatureEvent
 from .audio.pipeline import AudioPipeline
@@ -12,7 +13,7 @@ from .audio.source import AudioSource
 from .effects.base import Effect
 from .frames.frame import Frame
 from .frames.stage import FrameStage
-from .outputs.driver import OutputDriver
+from .outputs.driver import Driver
 from .outputs.runner import OutputRunner
 
 LOGGER = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ class Zone:
         source: AudioSource,
         pipeline: AudioPipeline,
         effect: Effect,
-        drivers: Sequence[OutputDriver],
+        drivers: Sequence[Driver],
         frame_stages: Sequence[FrameStage] = (),
         render_rate_hz: float = 30.0,
         stop_delay_s: float = 2.0,
@@ -40,7 +41,7 @@ class Zone:
         :param source: Where the music features come from.
         :param pipeline: Turns the features into the state of the music.
         :param effect: Turns the state into colors.
-        :param drivers: The outputs, each with its own lights.
+        :param drivers: The outputs, each with its own lights, if any.
         :param frame_stages: Adjustments to every frame, in order.
         :param render_rate_hz: Frames to render per second.
         :param stop_delay_s: How long the lights stay on after the music ends, so that a next
@@ -147,18 +148,20 @@ class Zone:
         first = 0
         for runner in self._runners:
             last = first + len(runner.driver.lights)
-            runner.offer(Frame(show_us, frame.colors[first:last]))
+            runner.offer(Frame(show_us, frame.colors[first:last], frame.music))
             first = last
 
     def _build_frame(self, show_us: int) -> Frame:
         """Return the frame for a moment."""
         state = self._pipeline.state_at(show_us)
+        if not self.lights:
+            return Frame(show_us, (), state)
         frame = Frame(show_us, tuple(self._effect.render(state, self.lights)))
         for stage in self._frame_stages:
             frame = stage.process(frame)
         if len(frame.colors) != len(self.lights):
             raise ValueError(f"{len(frame.colors)} colors for {len(self.lights)} lights")
-        return frame
+        return replace(frame, music=state)
 
     async def _run_session(self, previous: set[asyncio.Task[None]]) -> None:
         """Run the outputs and render until cancelled, then give the lights back."""

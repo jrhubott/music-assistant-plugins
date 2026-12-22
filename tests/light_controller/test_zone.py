@@ -18,7 +18,13 @@ from light_controller.engine.color import Color
 from light_controller.engine.effects import Effect
 from light_controller.engine.frames import Frame
 from light_controller.engine.light import Light
-from light_controller.engine.outputs import OutputDriver, OutputRunner
+from light_controller.engine.outputs import (
+    Driver,
+    DriverCapabilities,
+    MusicDriver,
+    OutputDriver,
+    OutputRunner,
+)
 from light_controller.engine.zone import Zone
 
 from .driver_contract import DriverContract
@@ -45,9 +51,7 @@ def _frame(timestamp_us: int, red: int) -> Frame:
     return Frame(timestamp_us, (Color(red / 255),))
 
 
-def _zone(
-    source: ReplaySource, drivers: Sequence[OutputDriver], effect: Effect | None = None
-) -> Zone:
+def _zone(source: ReplaySource, drivers: Sequence[Driver], effect: Effect | None = None) -> Zone:
     zone = Zone(
         "test",
         source=source,
@@ -304,3 +308,45 @@ async def test_the_next_session_starts_without_the_old_music() -> None:
     await until(lambda: driver.transport.sent)
     assert not any(sent[0] for sent in driver.transport.sent)
     await zone.stop()
+
+
+class FakeMusicDriver(MusicDriver):
+    """Remembers the loudness it was given."""
+
+    def __init__(self) -> None:
+        super().__init__(DriverCapabilities(1000.0))
+        self.levels: list[float] = []
+        self._started = False
+
+    @property
+    def name(self) -> str:
+        return "music"
+
+    @property
+    def is_ready(self) -> bool:
+        return self._started
+
+    async def start(self) -> None:
+        self._started = True
+
+    def publish(self, music: MusicState) -> None:
+        self.levels.append(music.loudness.fast)
+
+    async def close(self) -> None:
+        self._started = False
+
+
+@pytest.mark.parametrize("with_lights", [True, False])
+async def test_music_drivers_get_the_music(with_lights: bool) -> None:
+    lights, music = FakeDriver(lights=2), FakeMusicDriver()
+    source = ReplaySource([LoudnessEvent(index * 10 * MS, 1.0) for index in range(20)])
+    zone = _zone(source, [music, lights] if with_lights else [music])
+    await zone.start()
+    await until(lambda: music.is_ready)
+    source.advance_to(200 * MS)
+    await until(lambda: music.levels and music.levels[-1] > 0.5)
+    if with_lights:
+        await until(lambda: any(any(sent) for sent in lights.transport.sent))
+        assert {len(sent) for sent in lights.transport.sent} == {6}
+    await zone.stop()
+    assert not music.is_ready

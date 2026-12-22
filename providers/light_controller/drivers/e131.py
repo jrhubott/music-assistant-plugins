@@ -14,9 +14,9 @@ from uuid import UUID
 
 from ..engine.color import BLACK, Color
 from ..engine.light import Light
-from ..engine.outputs import DriverCapabilities, TransportDriver
+from ..engine.outputs import DriverCapabilities, OutputDriver
 from ..engine.outputs.encoders import ByteEncoder, RgbEncoder
-from .udp import Datagram, UdpTransport
+from .udp import UdpTransport
 
 PORT: Final[int] = 5568
 UNIVERSE_SIZE: Final[int] = 512
@@ -25,7 +25,7 @@ MAX_PRIORITY: Final[int] = 200
 DEFAULT_PRIORITY: Final[int] = 100
 
 # DMX itself manages 44 full universes per second.
-_MAX_RATE_HZ: Final[float] = 40.0
+MAX_RATE_HZ: Final[float] = 40.0
 # How often the end of a stream is sent, because datagrams can get lost.
 _TERMINATIONS: Final[int] = 3
 
@@ -90,7 +90,109 @@ class Fixture:
         return sorted([*color, *(self.address + channel - 2 for channel in self.fixed)])
 
 
-class E131Driver(TransportDriver[Sequence[Datagram]]):
+class E131Stream:
+    """Sends whole universes to one receiver, or to everyone who listens to them."""
+
+    def __init__(
+        self,
+        source_id: UUID,
+        *,
+        source_name: str = "Light Controller",
+        host: str | None = None,
+        interface: str | None = None,
+        priority: int = DEFAULT_PRIORITY,
+    ) -> None:
+        """
+        Initialize the stream.
+
+        :param source_id: Identifies this sender; keep it the same across restarts. Two streams with
+            the same id must not send the same universe.
+        :param source_name: The name that consoles show for this sender.
+        :param host: The device to send to; without one every universe goes to its multicast
+            group.
+        :param interface: Address of the network interface for multicast.
+        :param priority: 0 to 200; receivers follow the sender with the highest one.
+        :raises ValueError: When the priority is out of range.
+        """
+        if not 0 <= priority <= MAX_PRIORITY:
+            raise ValueError(f"The priority must be 0 to {MAX_PRIORITY}")
+        self._transport = UdpTransport(PORT, interface=interface)
+        self._host = host
+        self._source_id = source_id.bytes
+        self._source_name = _utf8(source_name, 63)
+        self._priority = priority
+        # the next sequence number of each universe
+        self._sequences: dict[int, int] = {}
+
+    @property
+    def is_open(self) -> bool:
+        """Return whether universes can be sent."""
+        return self._transport.is_open
+
+    async def open(self) -> None:
+        """Look the device up and open the connection."""
+        if self._host is not None:
+            await self._transport.resolve(self._host)
+        await self._transport.open()
+
+    def send(self, universes: Mapping[int, bytes], *, is_last: bool = False) -> None:
+        """
+        Send a packet for each universe.
+
+        :param universes: All values of each universe. Always full ones, because some receivers
+            take nothing else.
+        :param is_last: Tell receivers that the stream ends.
+        """
+        options = _TERMINATED if is_last else 0
+        self._transport.send(
+            [
+                (self._host or multicast_group(universe), self._packet(universe, slots, options))
+                for universe, slots in universes.items()
+            ]
+        )
+
+    async def close(self, final: Mapping[int, bytes]) -> None:
+        """
+        Tell receivers that the stream ends and close the connection; safe to call repeatedly.
+
+        :param final: The values to leave behind, because many receivers hold the last ones.
+        """
+        if self.is_open:
+            self.send(final)
+            for _ in range(_TERMINATIONS):
+                self.send(final, is_last=True)
+        await self._transport.close()
+
+    def _packet(self, universe: int, slots: bytes, options: int) -> bytes:
+        """Return the packet with the values of a universe."""
+        sequence = self._sequences.get(universe, 0)
+        self._sequences[universe] = (sequence + 1) % 256
+        dmp_size = _DMP.size + len(slots)
+        framing_size = _FRAMING.size + dmp_size
+        root_size = _ROOT.size + framing_size - _UNCOUNTED
+        return b"".join(
+            (
+                _ROOT.pack(0x10, 0, _ACN_ID, _length(root_size), _VECTOR_DATA, self._source_id),
+                _FRAMING.pack(
+                    _length(framing_size),
+                    _VECTOR_PACKET,
+                    self._source_name,
+                    self._priority,
+                    0,  # no synchronization
+                    sequence,
+                    options,
+                    universe,
+                ),
+                # the values follow a start code of 0, for dimmers
+                _DMP.pack(
+                    _length(dmp_size), _VECTOR_SET_PROPERTY, _ADDRESS_TYPE, 0, 1, len(slots) + 1, 0
+                ),
+                slots,
+            )
+        )
+
+
+class E131Driver(OutputDriver):
     """Sends fixtures their colors, one packet per universe and frame."""
 
     def __init__(  # noqa: PLR0913 - what the protocol lets a sender choose
@@ -120,19 +222,17 @@ class E131Driver(TransportDriver[Sequence[Datagram]]):
         :raises ValueError: When fixtures overlap or a value is out of range.
         """
         self.check(fixtures, priority=priority)
-        self._transport: UdpTransport
-        super().__init__(
-            UdpTransport(PORT, interface=interface), DriverCapabilities(_MAX_RATE_HZ, latency_us)
+        super().__init__(DriverCapabilities(MAX_RATE_HZ, latency_us))
+        self._stream = E131Stream(
+            source_id,
+            source_name=source_name,
+            host=host,
+            interface=interface,
+            priority=priority,
         )
         self._name = name
         self._fixtures = tuple(fixtures)
         self._lights = tuple(Light(fixture.name, fixture.position) for fixture in fixtures)
-        self._host = host
-        self._source_id = source_id.bytes
-        self._source_name = _utf8(source_name, 63)
-        self._priority = priority
-        # the next sequence number of each universe
-        self._sequences = {fixture.universe: 0 for fixture in fixtures}
 
     @staticmethod
     def check(fixtures: Sequence[Fixture], *, priority: int) -> None:
@@ -159,64 +259,34 @@ class E131Driver(TransportDriver[Sequence[Datagram]]):
         """Return a light per fixture."""
         return self._lights
 
+    @property
+    def is_ready(self) -> bool:
+        """Return whether the stream is open."""
+        return self._stream.is_open
+
     async def start(self) -> None:
         """Look the device up and start sending."""
-        if self._host is not None:
-            await self._transport.resolve(self._host)
-        await super().start()
+        await self._stream.open()
+
+    def send(self, colors: Sequence[Color]) -> None:
+        """Send the colors."""
+        if self.is_ready:
+            self._stream.send(self._universes(colors))
 
     async def close(self) -> None:
         """Turn the lights off, tell receivers that the stream ends and stop sending."""
-        if self.is_ready:
-            # many fixtures hold the last values they got
-            dark = [BLACK] * len(self._fixtures)
-            self.send(dark)
-            for _ in range(_TERMINATIONS):
-                self._transport.send(self._pack(dark, options=_TERMINATED))
-        await super().close()
+        await self._stream.close(self._universes([BLACK] * len(self._fixtures)))
 
-    def _pack(self, colors: Sequence[Color], *, options: int = 0) -> list[Datagram]:
-        """Return a packet for each universe."""
-        # always full universes, because some receivers take nothing else
-        universes = {universe: bytearray(UNIVERSE_SIZE) for universe in self._sequences}
+    def _universes(self, colors: Sequence[Color]) -> dict[int, bytes]:
+        """Return the values of each universe."""
+        universes = {fixture.universe: bytearray(UNIVERSE_SIZE) for fixture in self._fixtures}
         for fixture, color in zip(self._fixtures, colors, strict=True):
             slots = universes[fixture.universe]
             for channel, value in fixture.fixed.items():
                 slots[fixture.address + channel - 2] = value
             start = fixture.color_slot
             slots[start : start + fixture.encoder.size] = fixture.encoder.encode(color)
-        return [
-            (self._host or multicast_group(universe), self._packet(universe, slots, options))
-            for universe, slots in universes.items()
-        ]
-
-    def _packet(self, universe: int, slots: bytearray, options: int) -> bytes:
-        """Return the packet with the values of a universe."""
-        sequence = self._sequences[universe]
-        self._sequences[universe] = (sequence + 1) % 256
-        dmp_size = _DMP.size + len(slots)
-        framing_size = _FRAMING.size + dmp_size
-        root_size = _ROOT.size + framing_size - _UNCOUNTED
-        return b"".join(
-            (
-                _ROOT.pack(0x10, 0, _ACN_ID, _length(root_size), _VECTOR_DATA, self._source_id),
-                _FRAMING.pack(
-                    _length(framing_size),
-                    _VECTOR_PACKET,
-                    self._source_name,
-                    self._priority,
-                    0,  # no synchronization
-                    sequence,
-                    options,
-                    universe,
-                ),
-                # the values follow a start code of 0, for dimmers
-                _DMP.pack(
-                    _length(dmp_size), _VECTOR_SET_PROPERTY, _ADDRESS_TYPE, 0, 1, len(slots) + 1, 0
-                ),
-                slots,
-            )
-        )
+        return {universe: bytes(slots) for universe, slots in universes.items()}
 
 
 def multicast_group(universe: int) -> str:

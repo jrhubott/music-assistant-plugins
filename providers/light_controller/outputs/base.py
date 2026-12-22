@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 if TYPE_CHECKING:
     from zeroconf.asyncio import AsyncServiceInfo
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
     from music_assistant.models.setup_flow import SetupSession
 
-    from ..engine.outputs import OutputDriver
+    from ..engine.outputs import Driver
 
 
 class OutputError(Exception):
@@ -43,6 +43,16 @@ class DriverContext:
     mass: MusicAssistant
     zone_id: UUID
 
+    @classmethod
+    def of(cls, mass: MusicAssistant, instance_id: str) -> DriverContext:
+        """
+        Return the context of a plugin instance.
+
+        :param mass: The Music Assistant server.
+        :param instance_id: The instance that runs the zone.
+        """
+        return cls(mass, uuid5(NAMESPACE_URL, f"light-controller:{instance_id}"))
+
 
 @dataclass(frozen=True, slots=True)
 class Output[SettingsT: OutputSettings]:
@@ -60,7 +70,7 @@ class Output[SettingsT: OutputSettings]:
 
 
 class OutputKind[SettingsT: OutputSettings](ABC):
-    """One way to reach lights. To add a protocol, implement this and list it in `OUTPUT_KINDS`."""
+    """One way to reach lights or other systems. To add a protocol, implement this and list it in `OUTPUT_KINDS`."""
 
     # Its name in stored settings and in strings.json.
     name: ClassVar[str]
@@ -110,14 +120,22 @@ class OutputKind[SettingsT: OutputSettings](ABC):
         return output.output_id
 
     @abstractmethod
-    async def create_driver(
-        self, settings: Sequence[SettingsT], context: DriverContext
-    ) -> OutputDriver:
+    async def create_driver(self, settings: Sequence[SettingsT], context: DriverContext) -> Driver:
         """
         Return a new driver.
 
         :param settings: The settings of the outputs that share the driver, usually one.
         :param context: The zone it is for.
+        """
+
+    async def removed(  # noqa: B027 - most outputs leave nothing behind
+        self, settings: SettingsT, context: DriverContext
+    ) -> None:
+        """
+        Clean up after the user took an output away; its driver is closed by then.
+
+        :param settings: The settings it had.
+        :param context: The zone it was for.
         """
 
     def rediscovered(self, settings: SettingsT, service: AsyncServiceInfo) -> SettingsT:

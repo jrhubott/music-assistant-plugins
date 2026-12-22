@@ -20,6 +20,7 @@ from ..drivers.e131 import (
 from ..engine.light import row_positions
 from ..engine.outputs.encoders import ByteEncoder, DimmerEncoder, RgbEncoder, RgbwEncoder
 from .base import DriverContext, Output, OutputKind
+from .forms import FieldError, check_range, number, whole
 
 if TYPE_CHECKING:
     from music_assistant.models.setup_flow import SetupSession
@@ -32,20 +33,6 @@ _LAYOUTS: Final[dict[str, ByteEncoder]] = {
 # Every light costs time in each frame.
 _MAX_FIXTURES: Final[int] = 512
 _MAX_VALUE: Final[int] = 255
-
-
-class _FieldError(ValueError):
-    """A value that makes no sense."""
-
-    def __init__(self, field: str, message: str) -> None:
-        """
-        Initialize the error.
-
-        :param field: The key of the form field.
-        :param message: What is wrong with it.
-        """
-        super().__init__(message)
-        self.field = field
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,12 +75,12 @@ class E131Settings:
         :raises ValueError: When the settings do not make sense.
         """
         if not 1 <= self.count <= _MAX_FIXTURES:
-            raise _FieldError("count", f"The number of lights must be 1 to {_MAX_FIXTURES}")
+            raise FieldError("count", f"The number of lights must be 1 to {_MAX_FIXTURES}")
         encoder = _LAYOUTS[self.layout]
         fixed = _parse_fixed(self.fixed)
         channels = max(self.first_channel + encoder.size - 1, *fixed, 0)
         if self.spacing and self.spacing < channels:
-            raise _FieldError(
+            raise FieldError(
                 "spacing", f"The lights use {channels} channels, so they must be that far apart"
             )
         universe, address = self.universe, self.address
@@ -133,18 +120,18 @@ class E131Kind(OutputKind[E131Settings]):
             settings = E131Settings(
                 name=str(values["name"]).strip(),
                 host=str(values["host"] or "").strip(),
-                universe=_whole(values["universe"]),
-                address=_whole(values["address"]),
-                count=_whole(values["count"]),
+                universe=whole(values["universe"]),
+                address=whole(values["address"]),
+                count=whole(values["count"]),
                 layout=str(values["layout"]),
-                first_channel=_whole(values["first_channel"]),
-                spacing=_whole(values["spacing"]),
+                first_channel=whole(values["first_channel"]),
+                spacing=whole(values["spacing"]),
                 fixed=str(values["fixed"] or "").strip(),
-                priority=_whole(values["priority"]),
+                priority=whole(values["priority"]),
             )
             try:
                 _check(settings, others)
-            except _FieldError as err:
+            except FieldError as err:
                 errors = {err.field: str(err)}
             except ValueError as err:
                 # what is left is about where the lights are in the universe
@@ -171,10 +158,6 @@ class E131Kind(OutputKind[E131Settings]):
 
 def _entries(settings: E131Settings) -> list[ConfigEntry]:
     """Return the form for a row of fixtures."""
-
-    def number(key: str, value: int, *, advanced: bool = False) -> ConfigEntry:
-        return ConfigEntry(key=key, type=ConfigEntryType.INTEGER, value=value, advanced=advanced)
-
     return [
         ConfigEntry(key="name", type=ConfigEntryType.STRING, value=settings.name or None),
         ConfigEntry(
@@ -209,20 +192,18 @@ def _check(settings: E131Settings, others: Sequence[E131Settings]) -> None:
     :raises ValueError: With what is wrong.
     """
     if settings.layout not in _LAYOUTS:
-        raise _FieldError("layout", "Unknown color channels")
-    if not 1 <= settings.universe <= MAX_UNIVERSE:
-        raise _FieldError("universe", f"The universe must be 1 to {MAX_UNIVERSE}")
-    if not 0 <= settings.priority <= MAX_PRIORITY:
-        raise _FieldError("priority", f"The priority must be 0 to {MAX_PRIORITY}")
+        raise FieldError("layout", "Unknown color channels")
+    check_range("universe", settings.universe, 1, MAX_UNIVERSE)
+    check_range("priority", settings.priority, 0, MAX_PRIORITY)
     if settings.first_channel < 1:
-        raise _FieldError("first_channel", "Channels start at 1")
+        raise FieldError("first_channel", "Channels start at 1")
     fixtures = settings.fixtures()
     same_host = [other for other in others if other.host == settings.host]
     for other in same_host:
         if other.priority != settings.priority and {f.universe for f in fixtures} & {
             f.universe for f in other.fixtures()
         }:
-            raise _FieldError(
+            raise FieldError(
                 "priority", f"'{other.name}' uses the same universe with another priority"
             )
     E131Driver.check(
@@ -236,13 +217,8 @@ def _parse_fixed(text: str) -> dict[int, int]:
     for part in filter(None, (part.strip() for part in text.split(","))):
         channel, _, value = part.partition("=")
         if not channel.strip().isdecimal() or not value.strip().isdecimal():
-            raise _FieldError("fixed", f"'{part}' must look like 1=255")
+            raise FieldError("fixed", f"'{part}' must look like 1=255")
         if int(channel) < 1 or int(value) > _MAX_VALUE:
-            raise _FieldError("fixed", f"'{part}': channels start at 1, values go up to 255")
+            raise FieldError("fixed", f"'{part}': channels start at 1, values go up to 255")
         fixed[int(channel)] = int(value)
     return fixed
-
-
-def _whole(value: object) -> int:
-    """Return a number of a form."""
-    return int(str(value))

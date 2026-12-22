@@ -14,15 +14,18 @@
         "add_hue_bridge": "Add an area of a Hue Bridge",
         "add_hue_zigbee": "Add Hue lamps on ZHA",
         "add_e131": "Add E1.31 (DMX) lights",
-        "change": "Change lights",
-        "remove": "Remove lights"
+        "add_e131_music": "Send music data over E1.31 (DMX)",
+        "add_home_assistant": "Send music data to Home Assistant",
+        "change": "Change an output",
+        "remove": "Remove an output"
       },
       "disabled_reasons": {
-        "add_hue_zigbee": "Needs the Home Assistant plugin, with ZHA running on Ziggurat."
+        "add_hue_zigbee": "Needs the Home Assistant plugin, with ZHA running on Ziggurat.",
+        "add_home_assistant": "Needs the Home Assistant plugin, and MQTT in Home Assistant."
       }
     },
     "output": {
-      "label": "Lights"
+      "label": "Output"
     },
     "bridge": {
       "label": "Hue Bridge",
@@ -107,6 +110,22 @@
     "priority": {
       "label": "Priority",
       "description": "From 0 to 200. Receivers follow the sender with the highest priority."
+    },
+    "music_name": {
+      "label": "Name",
+      "description": "A name for this output, such as QLC+ or Console."
+    },
+    "music_universe": {
+      "label": "Universe",
+      "description": "Use one that no lights use."
+    },
+    "music_address": {
+      "label": "First DMX address",
+      "description": "The music data takes 43 channels from here on. The documentation lists them."
+    },
+    "device_name": {
+      "label": "Device name",
+      "description": "The name of the device in Home Assistant, such as Patio music."
     },
     "awesome": {
       "label": "Awesome mode",
@@ -356,23 +375,23 @@
     },
     "latency": {
       "label": "Delay of {0} (ms)",
-      "description": "How long these lights take to show a change. Increase it if they lag the music, decrease it if they run ahead of it."
+      "description": "How long this output takes to show a change. Increase it if it lags the music, decrease it if it runs ahead of it."
     }
   },
   "setup_flow": {
     "new_zone": {
       "title": "New light zone",
-      "description": "A zone is one light player. It can mix Hue lights and E1.31 lights. Name it and add the first lights."
+      "description": "A zone is one light player. It can mix Hue lights, E1.31 lights and outputs that share data about the music. Name it and add the first output."
     },
     "zone": {
       "title": "Light zone",
-      "description": "Lights in this zone: {0}. Nothing changes until you save."
+      "description": "In this zone: {0}. Nothing changes until you save."
     },
     "change_output": {
-      "title": "Change lights"
+      "title": "Change an output"
     },
     "remove_output": {
-      "title": "Remove lights"
+      "title": "Remove an output"
     },
     "hue_bridge": {
       "title": "Choose a Hue Bridge",
@@ -404,6 +423,14 @@
     "e131": {
       "title": "E1.31 lights",
       "description": "A light, or a row of the same lights or pixels. Add more rows for other lights."
+    },
+    "e131_music": {
+      "title": "Music data over E1.31",
+      "description": "Sends the beat, loudness, frequencies, song section and cover colors as DMX values, for consoles and software such as QLC+."
+    },
+    "home_assistant": {
+      "title": "Music data in Home Assistant",
+      "description": "Adds a device with sensors for loudness, tempo, song section, style and cover colors. It appears the first time music plays. Beats are too fast for Home Assistant."
     }
   },
   "errors": {
@@ -416,6 +443,8 @@
     "zha_unavailable": "ZHA on Ziggurat is not available. Connect the Home Assistant plugin first.",
     "no_zigbee_lamps": "No Hue lamps that support light sync were found in ZHA.",
     "ziggurat_unreachable": "Could not reach Ziggurat. If Music Assistant does not run as a Home Assistant add-on, make sure it can reach port 9999 on Home Assistant.",
-    "no_outputs": "Add lights first."
+    "no_outputs": "Add an output first.",
+    "home_assistant_unavailable": "Home Assistant can not take music data now. Connect the Home Assistant plugin and set up MQTT in Home Assistant first.",
+    "home_assistant_in_use": "This zone already sends its music data to Home Assistant."
   }
 }

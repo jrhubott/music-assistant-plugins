@@ -35,16 +35,22 @@ class FakeHass:
         self.url = "http://homeassistant.test:8123"
         self.hass = self
         self.connected = True
+        self.published: dict[str, str] = {}
         self.answers: dict[str, Any] = {
             "zha/network/settings": {
                 "device": {"path": path},
                 "settings": {"network_info": {"network_key": NETWORK_KEY}},
             },
             "zha/devices": [],
+            "config_entries/get": [{"domain": "mqtt", "state": "loaded"}],
             "network/url": {"internal": "http://192.0.2.5:8123"},
         }
 
-    async def send_command(self, command: str) -> Any:
+    async def send_command(self, command: str, **data: Any) -> Any:
+        if command == "call_service":
+            message = data["service_data"]
+            self.published[message["topic"]] = message["payload"]
+            return None
         return self.answers[command]
 
     async def get_area_registry(self) -> dict[str, Any]:

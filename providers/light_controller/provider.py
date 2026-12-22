@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from typing import TYPE_CHECKING, Any, Final
-from uuid import NAMESPACE_URL, uuid5
 
 from zeroconf import ServiceStateChange
 
@@ -27,13 +26,15 @@ from .engine.audio.stages import (
 from .engine.frames import Brightness
 from .engine.zone import Zone
 from .options import latency_entries, look_entries, read_latency_us, read_options
-from .outputs import DriverContext, Output, driver_plans, dump_outputs, load_outputs
+from .outputs import DriverContext, Output, clean_up, driver_plans, dump_outputs, load_outputs
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
     from zeroconf.asyncio import AsyncServiceInfo
 
-    from .engine.outputs import OutputDriver
+    from .engine.outputs import Driver
     from .outputs.catalog import DriverPlan
 
 # What the setup flow stores.
@@ -45,8 +46,10 @@ class LightControllerProvider(PluginProvider):
     """Runs the lights of one zone."""
 
     _zone: Zone | None = None
+    # what the running zone was made of; the stored outputs are gone once the user removes it
+    _running: Sequence[Output[Any]] = ()
     _brightness: Brightness
-    _drivers: list[tuple[DriverPlan, OutputDriver]]
+    _drivers: list[tuple[DriverPlan, Driver]]
 
     @property
     def instance_name_postfix(self) -> str | None:
@@ -64,14 +67,13 @@ class LightControllerProvider(PluginProvider):
 
     async def loaded_in_mass(self) -> None:
         """Create the zone and its light player."""
-        plans = driver_plans(self.outputs)
+        self._running = self.outputs
+        plans = driver_plans(self._running)
         if not plans:
-            self.logger.warning("No lights are set up")
+            self.logger.warning("Nothing is set up")
             self.available = False
             return
-        context = DriverContext(
-            self.mass, uuid5(NAMESPACE_URL, f"light-controller:{self.instance_id}")
-        )
+        context = DriverContext.of(self.mass, self.instance_id)
         drivers = await asyncio.gather(*(plan.create(context) for plan in plans))
         self._drivers = list(zip(plans, drivers, strict=True))
         options = read_options(self.config)
@@ -104,6 +106,8 @@ class LightControllerProvider(PluginProvider):
         zone, self._zone = self._zone, None
         if zone is not None:
             await zone.stop()
+        if is_removed:
+            await clean_up(self._running, DriverContext.of(self.mass, self.instance_id))
 
     async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
         """Apply changed settings without interrupting the lights."""

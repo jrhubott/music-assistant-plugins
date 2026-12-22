@@ -5,16 +5,16 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 from ..drivers.hue_zigbee import ZigbeeDevice, ZigbeeNetwork
+from .hass import connected_hass, send_command
 
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
     from music_assistant.providers.hass import HomeAssistantProvider
 
-_COMMAND_TIMEOUT_S: Final[float] = 10.0
 _RESOLVE_TIMEOUT_S: Final[float] = 2.0
 _HUE_MANUFACTURERS: Final[tuple[str, ...]] = ("signify", "philips")
 # Only lamps with Hue's entertainment cluster on their light endpoint can be streamed to.
@@ -67,7 +67,7 @@ class ZhaNetwork:
         if url is None:
             raise ZhaUnavailableError("ZHA in Home Assistant does not run on Ziggurat")
         devices = {}
-        for device in await _command(hass, "zha/devices"):
+        for device in await send_command(hass, "zha/devices"):
             if (nwk := _parse_nwk(device.get("nwk"))) is not None:
                 ieee = str(device.get("ieee", "")).lower()
                 devices[ieee] = ZigbeeDevice(nwk, _name_of(device))
@@ -87,7 +87,7 @@ class ZhaNetwork:
         :raises ZhaUnavailableError: When the Home Assistant plugin is not connected.
         """
         hass = self._hass()
-        devices = await _command(hass, "zha/devices")
+        devices = await send_command(hass, "zha/devices")
         areas = await hass.get_area_registry()
         lamps = [
             ZhaLamp(
@@ -102,8 +102,8 @@ class ZhaNetwork:
 
     def _hass(self) -> HomeAssistantProvider:
         """Return the Home Assistant plugin."""
-        hass = cast("HomeAssistantProvider | None", self._mass.get_provider("hass"))
-        if hass is None or not hass.hass.connected:
+        hass = connected_hass(self._mass)
+        if hass is None:
             raise ZhaUnavailableError("The Home Assistant plugin is not connected")
         return hass
 
@@ -132,16 +132,10 @@ class ZhaNetwork:
         return True
 
 
-async def _command(hass: HomeAssistantProvider, command: str) -> Any:
-    """Return what Home Assistant answers to a command."""
-    async with asyncio.timeout(_COMMAND_TIMEOUT_S):
-        return await hass.hass.send_command(command)
-
-
 async def _ziggurat_url(hass: HomeAssistantProvider) -> str | None:
     """Return the address of ZHA's Ziggurat server, None for another radio."""
     # These settings also hold the network key: read only the device path, and never log them.
-    settings = await _command(hass, "zha/network/settings")
+    settings = await send_command(hass, "zha/network/settings")
     device = settings.get("device") if isinstance(settings, dict) else None
     path = device.get("path") if isinstance(device, dict) else None
     return path if isinstance(path, str) and path.startswith(("ws://", "wss://")) else None
@@ -150,7 +144,7 @@ async def _ziggurat_url(hass: HomeAssistantProvider) -> str | None:
 async def _host_of(hass: HomeAssistantProvider) -> str | None:
     """Return the host of Home Assistant."""
     try:
-        urls = await _command(hass, "network/url")
+        urls = await send_command(hass, "network/url")
     except Exception:  # noqa: BLE001 - the address of the plugin does as well
         urls = None
     internal = urls.get("internal") if isinstance(urls, dict) else None
