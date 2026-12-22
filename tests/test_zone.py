@@ -262,3 +262,23 @@ async def test_seek_forgets_the_music_before_it() -> None:
     zone.on_cleared()
     zone.tick(10 * MS)
     assert [sent[0] for sent in driver.transport.sent] == [255, 0]
+
+
+async def test_the_next_session_starts_without_the_old_music() -> None:
+    source = ReplaySource([])
+    driver = FakeDriver()
+    zone = _zone(source, [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    zone.on_event(LoudnessEvent(10 * MS, 1.0))
+    source.advance_to(10 * MS)
+    await until(lambda: any(sent[0] for sent in driver.transport.sent))
+    source.end()
+    await until(lambda: driver.transport.closed)
+    driver.transport.sent.clear()
+    zone.on_started()
+    await until(lambda: driver.is_ready)
+    source.advance_to(20 * MS)
+    await until(lambda: driver.transport.sent)
+    assert not any(sent[0] for sent in driver.transport.sent)
+    await zone.stop()

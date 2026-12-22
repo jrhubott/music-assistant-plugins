@@ -14,6 +14,8 @@ from light_controller.engine.audio import (
     PaletteEvent,
     SongEvent,
     SpectrumEvent,
+    TrackEvent,
+    UpcomingTrack,
 )
 from light_controller.engine.audio.smoothing import Smoother
 from light_controller.engine.audio.song import SongAnalysis, SongMap, build_song_map
@@ -25,8 +27,10 @@ from light_controller.engine.audio.stages import (
     Palette,
     SongStructure,
     Spectrum,
+    Tracks,
     mel_band_centers,
 )
+from light_controller.engine.audio.state import BeatState
 from light_controller.engine.color import Color
 
 S = 1_000_000
@@ -263,3 +267,52 @@ def test_song_structure_ends_with_the_song() -> None:
 
 def test_a_song_with_too_little_analysis_has_no_map() -> None:
     assert build_song_map(SongAnalysis(duration=60.0, downbeats=[0.0, 2.0])) is None
+
+
+def test_effects_can_see_every_event_and_what_is_ahead() -> None:
+    pipeline = AudioPipeline([Loudness()])
+    events = [LoudnessEvent(second * S, 0.5) for second in range(1, 5)]
+    for event in (events[2], events[0], events[3], events[1]):
+        pipeline.push(event)
+    pipeline.push(OnsetEvent(2 * S, 1.0))
+    state = pipeline.state_at(2 * S)
+    assert state.heard(LoudnessEvent) == events[:2]
+    assert state.heard(OnsetEvent) == [OnsetEvent(2 * S, 1.0)]
+    assert state.ahead(LoudnessEvent) == events[2:]
+    # each event is new only once
+    assert pipeline.state_at(2 * S).heard(LoudnessEvent) == []
+
+
+def test_beat_clock_counts_beats_and_schedules() -> None:
+    clock = _schedule(beats=200, beats_per_bar=4)
+    first = clock.snapshot(-S)
+    assert first.first_us == 0
+    assert first.beat_us is None
+    # far enough for the first beats to be forgotten
+    state = clock.snapshot(80 * S)
+    assert state.beat_us is not None
+    assert state.next_us is not None
+    assert state.index == 160
+    assert state.is_downbeat
+    assert not state.next_is_downbeat
+    clock.reset()
+    assert clock.snapshot(0) == BeatState(schedule=1)
+
+
+def test_beat_clock_knows_the_beats_around_a_break() -> None:
+    clock = BeatClock()
+    for second in (0, 1, 9):
+        clock.consume(BeatEvent(second * S, is_downbeat=False))
+    state = clock.snapshot(5 * S)
+    assert not state.locked
+    assert (state.beat_us, state.next_us) == (S, 9 * S)
+
+
+def test_track_news_counts_at_once_until_a_seek() -> None:
+    pipeline = AudioPipeline([Tracks()])
+    upcoming = UpcomingTrack("b", 60 * S, 6 * S)
+    pipeline.push(TrackEvent(50 * S, "a", upcoming))
+    track = pipeline.state_at(0).track
+    assert (track.track_id, track.upcoming) == ("a", upcoming)
+    pipeline.clear()
+    assert pipeline.state_at(0).track.track_id is None

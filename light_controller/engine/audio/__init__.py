@@ -9,6 +9,8 @@ from .events import (
     PaletteEvent,
     SongEvent,
     SpectrumEvent,
+    TrackEvent,
+    UpcomingTrack,
 )
 from .pipeline import AudioPipeline
 from .replay import ReplaySource
@@ -32,4 +34,6 @@ __all__ = [
     "SongEvent",
     "SourceUnavailableError",
     "SpectrumEvent",
+    "TrackEvent",
+    "UpcomingTrack",
 ]

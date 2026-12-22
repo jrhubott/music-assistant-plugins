@@ -30,7 +30,7 @@ class SongStructure(AnalysisStage[SongEvent, SongState]):
         song = self._playing.song
         position_s = (now_us - self._playing.timestamp_us) / 1_000_000
         if not 0 <= position_s <= song.sections[-1].end_s + _TAIL_S:
-            return SongState()
+            return SongState(map=song, start_us=self._playing.timestamp_us)
         section = song.section_at(position_s)
         drop = song.next_drop(position_s)
         return SongState(
@@ -43,6 +43,8 @@ class SongStructure(AnalysisStage[SongEvent, SongState]):
             drop_in_s=None if drop is None else drop.at_s - position_s,
             drop_impact=0.0 if drop is None else drop.impact,
             building=drop is not None and position_s >= drop.build_start_s,
+            map=song,
+            start_us=self._playing.timestamp_us,
         )
 
     def reset(self) -> None:

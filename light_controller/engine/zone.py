@@ -177,8 +177,9 @@ class Zone:
             await asyncio.gather(*(runner.stop() for runner in self._runners))
 
     def _end_session(self) -> None:
-        """Start giving the lights back."""
+        """Forget the music and start giving the lights back."""
         self._cancel_stop_timer()
+        self.on_cleared()
         session, self._session = self._session, None
         if session is not None:
             self._closing.add(session)

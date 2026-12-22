@@ -9,6 +9,7 @@ from music_assistant.controllers.streams.audio_analysis import TRACK_EXPORT_AA_P
 
 from ..engine.audio.events import BeatEvent, SongEvent
 from ..engine.audio.song import SongAnalysis, SongMap, build_song_map
+from .tracks import active_queue
 
 if TYPE_CHECKING:
     from music_assistant_models.queue_item import QueueItem
@@ -40,9 +41,7 @@ class SongLookup:
 
         :param beats: The beats of the song that are still ahead.
         """
-        # the player that Music Assistant shows for the lights can have an id of its own
-        player = self._mass.players.get_player_by_protocol(self._client_id)
-        queue = None if player is None else self._mass.players.get_active_queue(player)
+        queue = active_queue(self._mass, self._client_id)
         if queue is None:
             return None
         # around a track change the queue can still name the song before or after this one

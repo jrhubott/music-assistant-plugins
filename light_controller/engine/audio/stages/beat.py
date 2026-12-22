@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from dataclasses import replace
 
 from ..events import BeatEvent
 from ..stage import AnalysisStage
@@ -24,9 +25,15 @@ class BeatClock(AnalysisStage[BeatEvent, BeatState]):
         """Initialize the stage."""
         self._times: list[int] = []
         self._downbeats: list[int] = []
+        self._first_us: int | None = None
+        # beats that were already forgotten, which still count
+        self._forgotten = 0
+        self._schedule = 0
 
     def consume(self, event: BeatEvent) -> None:
         """Add a beat to the schedule; a beat that is already in it is not added twice."""
+        if self._first_us is None:
+            self._first_us = event.timestamp_us
         self._add(self._times, event.timestamp_us)
         if event.is_downbeat:
             self._add(self._downbeats, event.timestamp_us)
@@ -36,14 +43,24 @@ class BeatClock(AnalysisStage[BeatEvent, BeatState]):
         self._forget_before(now_us - _KEEP_US)
         following = bisect_right(self._times, now_us)
         if following in (0, len(self._times)):
-            return BeatState()
+            return BeatState(first_us=self._first_us, schedule=self._schedule)
         beat_us, next_us = self._times[following - 1], self._times[following]
         interval_us = next_us - beat_us
+        state = BeatState(
+            beat_us=beat_us,
+            next_us=next_us,
+            is_downbeat=self._is_downbeat(beat_us),
+            next_is_downbeat=self._is_downbeat(next_us),
+            index=self._forgotten + following - 1,
+            first_us=self._first_us,
+            schedule=self._schedule,
+        )
         if interval_us > _MAX_INTERVAL_US:
-            return BeatState()
+            return state
         beat_phase = (now_us - beat_us) / interval_us
         beat_in_bar, beats_per_bar = self._bar_position(following - 1)
-        return BeatState(
+        return replace(
+            state,
             locked=True,
             bpm=60_000_000 / interval_us,
             beat_phase=beat_phase,
@@ -55,6 +72,9 @@ class BeatClock(AnalysisStage[BeatEvent, BeatState]):
         """Drop the schedule."""
         self._times.clear()
         self._downbeats.clear()
+        self._first_us = None
+        self._forgotten = 0
+        self._schedule += 1
 
     def _bar_position(self, beat_index: int) -> tuple[int, int]:
         """Return the beats since the bar started and the beats in the bar."""
@@ -70,9 +90,16 @@ class BeatClock(AnalysisStage[BeatEvent, BeatState]):
 
     def _forget_before(self, limit_us: int) -> None:
         """Drop the beats before a moment."""
-        for times in (self._times, self._downbeats):
-            if times and times[0] < limit_us:
-                del times[: bisect_right(times, limit_us)]
+        if self._times and self._times[0] < limit_us:
+            count = bisect_right(self._times, limit_us)
+            del self._times[:count]
+            self._forgotten += count
+            del self._downbeats[: bisect_right(self._downbeats, limit_us)]
+
+    def _is_downbeat(self, timestamp_us: int) -> bool:
+        """Return whether a beat starts a bar."""
+        index = bisect_right(self._downbeats, timestamp_us)
+        return index > 0 and self._downbeats[index - 1] == timestamp_us
 
     @staticmethod
     def _add(times: list[int], timestamp_us: int) -> None:

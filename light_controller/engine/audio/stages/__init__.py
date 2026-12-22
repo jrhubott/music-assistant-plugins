@@ -7,6 +7,7 @@ from .onset import Onset
 from .palette import Palette
 from .song_structure import SongStructure
 from .spectrum import Spectrum, mel_band_centers
+from .tracks import Tracks
 
 __all__ = [
     "BeatClock",
@@ -16,5 +17,6 @@ __all__ = [
     "Palette",
     "SongStructure",
     "Spectrum",
+    "Tracks",
     "mel_band_centers",
 ]

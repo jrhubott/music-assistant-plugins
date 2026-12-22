@@ -136,7 +136,8 @@ ignore = [
 convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D101", "D102", "D103", "D107", "FBT003", "SLF001"]
+"scripts/**" = ["INP001", "S311", "S603", "S607", "SLF001", "T201"]
+"tests/**" = ["D101", "D102", "D103", "D107", "FBT003", "S311", "SLF001"]
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -24,6 +24,7 @@ from light_controller.adapters.sendspin import (
     palette_of,
 )
 from light_controller.adapters.songs import SongLookup
+from light_controller.adapters.tracks import TrackFollower
 from light_controller.engine.audio import (
     AudioPipeline,
     BeatEvent,
@@ -35,6 +36,7 @@ from light_controller.engine.audio import (
     SongEvent,
     SourceUnavailableError,
     SpectrumEvent,
+    TrackEvent,
 )
 from light_controller.engine.audio.song import SongAnalysis, build_song_map
 from light_controller.engine.audio.stages import Loudness, Palette
@@ -211,6 +213,47 @@ async def test_beats_bring_the_song(mass: MusicAssistant) -> None:
         assert sink.of(SongEvent) == [songs.result]
         _beats(source).clear_beat_schedule()
         assert sink.calls[-2:] == [BeatEvent, SongEvent]
+    finally:
+        await source.stop()
+
+
+async def test_tracks_are_followed_while_music_plays(mass: MusicAssistant) -> None:
+    class FakeTracks(TrackFollower):
+        running = 0
+
+        async def run(
+            self,
+            client: SendspinClient,
+            now_us: Callable[[], int],
+            report: Callable[[TrackEvent], None],
+        ) -> None:
+            self.running += 1
+            try:
+                report(TrackEvent(now_us(), client.client_id))
+                await asyncio.Event().wait()
+            finally:
+                self.running -= 1
+
+    tracks = FakeTracks(mass)
+    source = SendspinSource(mass, CLIENT_ID, "Test lights", tracks=tracks)
+    sink = RecordingSink()
+    await source.start(sink)
+    try:
+        assert tracks.running == 0
+        group = _client(source).group
+        stream = group.start_stream()
+        stream.prepare_audio(_tone(440.0, 0.8, 0.5), AudioFormat(RATE, 16, 2))
+        await stream.commit_audio()
+        await asyncio.sleep(0.01)
+        assert [event.track_id for event in sink.of(TrackEvent)] == [CLIENT_ID]
+        # a seek makes the lights forget the tracks, so they are told again
+        stream.clear()
+        await asyncio.sleep(0.01)
+        assert len(sink.of(TrackEvent)) == 2
+        assert tracks.running == 1
+        await group.stop()
+        await asyncio.sleep(0.01)
+        assert tracks.running == 0
     finally:
         await source.stop()
 

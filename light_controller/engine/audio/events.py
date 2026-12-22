@@ -86,3 +86,30 @@ class SongEvent(FeatureEvent):
     on_arrival: ClassVar[bool] = True
 
     song: SongMap
+
+
+@dataclass(frozen=True, slots=True)
+class UpcomingTrack:
+    """
+    The track that follows the one that plays.
+
+    :param track_id: Identifies the track in the queue.
+    :param start_us: The moment from which only this track is heard.
+    :param overlap_us: How long both tracks are heard before that.
+    :param colors: Its cover colors by name, None while they are not known.
+    """
+
+    track_id: str
+    start_us: int
+    overlap_us: int = 0
+    colors: Mapping[str, Color] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TrackEvent(FeatureEvent):
+    """Which track plays now and which one follows; replaces what was known before."""
+
+    on_arrival: ClassVar[bool] = True
+
+    track_id: str | None
+    upcoming: UpcomingTrack | None = None

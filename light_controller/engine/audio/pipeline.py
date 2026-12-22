@@ -48,9 +48,17 @@ class AudioPipeline:
 
         :param now_us: The moment, on the clock of the audio source.
         """
+        heard: list[FeatureEvent] = []
         while self._queue and self._queue[0][0] <= now_us:
-            self._consume(heapq.heappop(self._queue)[2])
-        return MusicState(now_us, (stage.snapshot(now_us) for stage in self._stages))
+            event = heapq.heappop(self._queue)[2]
+            self._consume(event)
+            heard.append(event)
+        return MusicState(
+            now_us,
+            (stage.snapshot(now_us) for stage in self._stages),
+            heard=heard,
+            ahead=lambda: [event for _, _, event in sorted(self._queue)],
+        )
 
     def clear(self) -> None:
         """Forget what a seek makes untrue."""

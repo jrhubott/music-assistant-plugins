@@ -11,5 +11,9 @@ touch it. The README explains the design.
 - Prefer small interfaces and composition. A zone must never check which protocol a driver speaks.
 - Every output driver must pass the shared checks in `tests/driver_contract.py`.
 - Times are integer microseconds on the clock of the audio source; levels are 0.0 to 1.0.
+- An effect sees the music only through `MusicState`. Use `heard` for every event since the last
+  frame and `ahead` for what is still to come.
+- The shows in `EFFECTS` must keep looking like the recorded frames, unless a change is meant to be
+  seen.
 - Never block the event loop.
 - `scripts/check.sh` must pass. It checks against the stable and the development server.

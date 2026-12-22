@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from ..color import Color
+from .events import FeatureEvent, UpcomingTrack
+from .song import SongMap
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +74,13 @@ class BeatState(StatePart):
     :param beat_phase: Progress to the next beat, 0.0 to 1.0.
     :param bar_phase: Progress to the next bar, 0.0 to 1.0.
     :param beat_in_bar: Beats since the bar started, from 0.
+    :param beat_us: When the current beat started; also known during a break in the schedule.
+    :param next_us: When the next one starts; both are None unless one is known on each side.
+    :param is_downbeat: Whether the current beat starts a bar.
+    :param next_is_downbeat: Whether the next one does.
+    :param index: Beats of this schedule before the current one.
+    :param first_us: When the schedule starts, also before it does.
+    :param schedule: Goes up when the schedule is dropped, such as for a new track.
     """
 
     locked: bool = False
@@ -79,6 +88,13 @@ class BeatState(StatePart):
     beat_phase: float = 0.0
     bar_phase: float = 0.0
     beat_in_bar: int = 0
+    beat_us: int | None = None
+    next_us: int | None = None
+    is_downbeat: bool = False
+    next_is_downbeat: bool = False
+    index: int = 0
+    first_us: int | None = None
+    schedule: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +118,8 @@ class SongState(StatePart):
     :param drop_in_s: Seconds until the next drop, None when there is none left.
     :param drop_impact: Size of that drop against the biggest one, 0.0 to 1.0.
     :param building: Whether the music builds up to that drop now.
+    :param map: The whole song, for effects that plan ahead; also set just outside the song.
+    :param start_us: When position zero of the song is or was heard.
     """
 
     known: bool = False
@@ -113,20 +131,51 @@ class SongState(StatePart):
     drop_in_s: float | None = None
     drop_impact: float = 0.0
     building: bool = False
+    map: SongMap | None = None
+    start_us: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class TrackState(StatePart):
+    """
+    Which track plays, whether or not it was analyzed.
+
+    :param track_id: Identifies the track in the queue, None while that is not known.
+    :param upcoming: The track that follows, once it is planned.
+    """
+
+    track_id: str | None = None
+    upcoming: UpcomingTrack | None = None
+
+
+def _nothing_ahead() -> Sequence[FeatureEvent]:
+    """Return no events."""
+    return ()
 
 
 class MusicState:
     """A read-only snapshot of the music, made of the parts the analysis stages provide."""
 
-    __slots__ = ("_parts", "timestamp_us")
+    __slots__ = ("_ahead", "_heard", "_parts", "timestamp_us")
 
-    def __init__(self, timestamp_us: int, parts: Iterable[StatePart] = ()) -> None:
+    def __init__(
+        self,
+        timestamp_us: int,
+        parts: Iterable[StatePart] = (),
+        *,
+        heard: Sequence[FeatureEvent] = (),
+        ahead: Callable[[], Sequence[FeatureEvent]] = _nothing_ahead,
+    ) -> None:
         """
         Initialize the snapshot.
 
         :param timestamp_us: The moment it describes, on the clock of the audio source.
         :param parts: At most one part of each type.
+        :param heard: The timed events since the previous snapshot, in order.
+        :param ahead: Returns the timed events that are still to come, in order.
         """
+        self._heard = heard
+        self._ahead = ahead
         self.timestamp_us = timestamp_us
         self._parts = {type(part): part for part in parts}
 
@@ -138,6 +187,22 @@ class MusicState:
         """
         part = self._parts.get(part_type)
         return part if isinstance(part, part_type) else part_type()
+
+    def heard[EventT: FeatureEvent](self, event_type: type[EventT]) -> list[EventT]:
+        """
+        Return the events since the previous snapshot, for effects that need every one.
+
+        :param event_type: The class of the events.
+        """
+        return [event for event in self._heard if isinstance(event, event_type)]
+
+    def ahead[EventT: FeatureEvent](self, event_type: type[EventT]) -> list[EventT]:
+        """
+        Return the events that are known but not heard yet; only valid until the next snapshot.
+
+        :param event_type: The class of the events.
+        """
+        return [event for event in self._ahead() if isinstance(event, event_type)]
 
     @property
     def loudness(self) -> LoudnessState:
@@ -173,3 +238,8 @@ class MusicState:
     def song(self) -> SongState:
         """Return the place in the song."""
         return self.part(SongState)
+
+    @property
+    def track(self) -> TrackState:
+        """Return which track plays."""
+        return self.part(TrackState)

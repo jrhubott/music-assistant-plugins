@@ -35,7 +35,7 @@ from ..engine.audio.events import (
 )
 from ..engine.audio.source import AudioSource, FeatureSink, SourceUnavailableError
 from ..engine.audio.stages import mel_band_centers
-from ..engine.color import Color
+from .colors import colors_of
 
 if TYPE_CHECKING:
     from aiosendspin.models.core import ServerStatePayload
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from music_assistant.providers.sendspin.provider import SendspinProvider
 
     from .songs import SongLookup
+    from .tracks import TrackFollower
 
 LOGGER = logging.getLogger(__name__)
 
@@ -58,14 +59,6 @@ BAND_CENTERS_HZ: Final[tuple[float, ...]] = mel_band_centers(_BANDS, _LOW_HZ, _H
 
 _FEATURE_RATE_HZ: Final[int] = 20
 _BUFFER_BYTES: Final[int] = 2048
-_COLOR_NAMES: Final[tuple[str, ...]] = (
-    "background_dark",
-    "background_light",
-    "primary",
-    "accent",
-    "on_dark",
-    "on_light",
-)
 _UINT16_MAX: Final[float] = 65535.0
 _UINT8_MAX: Final[float] = 255.0
 
@@ -80,6 +73,7 @@ class SendspinSource(AudioSource):
         name: str,
         *,
         songs: SongLookup | None = None,
+        tracks: TrackFollower | None = None,
     ) -> None:
         """
         Initialize the source; nothing is registered until it is started.
@@ -89,15 +83,19 @@ class SendspinSource(AudioSource):
         :param name: Display name of the light player.
         :param songs: Finds the analysis of whole songs; without it only live features are
             reported.
+        :param tracks: Tells which track plays and which one follows, for colors that change
+            with a crossfade.
         """
         self._mass = mass
         self._client_id = client_id
         self._name = name
         self._songs = songs
+        self._tracks = tracks
         self._server: SendspinServer | None = None
         self._client: SendspinClient | None = None
         self._sink: FeatureSink | None = None
         self._song_task: asyncio.Task[None] | None = None
+        self._tracks_task: asyncio.Task[None] | None = None
 
     def now_us(self) -> int:
         """
@@ -134,6 +132,7 @@ class SendspinSource(AudioSource):
     async def stop(self) -> None:
         """Remove the light player."""
         self._cancel_song()
+        self._stop_following()
         self._sink = None
         client, self._client = self._client, None
         server, self._server = self._server, None
@@ -171,9 +170,11 @@ class SendspinSource(AudioSource):
         """Report the start of playback."""
         if self._sink is not None:
             self._sink.on_started()
+            self._follow_tracks(self._sink)
 
     def _on_stream_end(self) -> None:
         """Report the end of playback."""
+        self._stop_following()
         if self._sink is not None:
             self._sink.on_ended()
 
@@ -182,6 +183,7 @@ class SendspinSource(AudioSource):
         self._cancel_song()
         if self._sink is not None:
             self._sink.on_cleared()
+            self._follow_tracks(self._sink)
 
     def _on_frame(self, frame: ExtractedFrame) -> None:
         """Report the features of a moment."""
@@ -222,6 +224,20 @@ class SendspinSource(AudioSource):
         if event is not None and self._sink is not None:
             self._sink.on_event(event)
 
+    def _follow_tracks(self, sink: FeatureSink) -> None:
+        """Start following the tracks, reporting them anew."""
+        self._stop_following()
+        if self._tracks is not None and self._client is not None:
+            self._tracks_task = asyncio.create_task(
+                self._tracks.run(self._client, self.now_us, sink.on_event)
+            )
+
+    def _stop_following(self) -> None:
+        """Stop following the tracks."""
+        if self._tracks_task is not None:
+            self._tracks_task.cancel()
+            self._tracks_task = None
+
     def _cancel_song(self) -> None:
         """Stop looking up a song."""
         if self._song_task is not None:
@@ -254,11 +270,4 @@ def palette_of(colors: ColorStatePayload) -> PaletteEvent:
 
     :param colors: The palette; colors it does not hold are None.
     """
-    return PaletteEvent(
-        colors.timestamp,
-        {
-            name: Color(*(part / _UINT8_MAX for part in rgb))
-            for name in _COLOR_NAMES
-            if (rgb := getattr(colors, name)) is not None
-        },
-    )
+    return PaletteEvent(colors.timestamp, colors_of(colors))
