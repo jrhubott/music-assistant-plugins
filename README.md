@@ -40,9 +40,11 @@ Once a plugin is in the [community catalog](https://github.com/music-assistant/c
 the catalog finds a new release within the hour and shows its text in the Marketplace as
 "What's new".
 
-The Home Assistant apps of [ha-apps](https://github.com/jrhubott/ha-apps) build Light Controller in.
-Their build runs `scripts/install.py`, which adds it to the server's own providers and fails when the
-server does not suit it. `plugin_version` in `channels.json` there names the tag to use.
+The Home Assistant apps of [ha-apps](https://github.com/jrhubott/ha-apps) build all plugins in.
+Their build runs `scripts/install.py`, which adds them to the server's own providers and fails when
+the server does not suit one or already has it. A plain tag such as `v0.2.0` marks a commit for the
+apps, and `plugin_version` in `channels.json` there names the tag each app uses. The catalog ignores
+these tags, so do not make a GitHub release of them.
 
 ## License
 

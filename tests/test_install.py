@@ -1,4 +1,4 @@
-"""Installing the plugin into a server, as the Home Assistant apps do."""
+"""Installing the plugins into a server, as the Home Assistant apps do."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import music_assistant
 
 ROOT = Path(__file__).parent.parent
 INSTALL = ROOT / "scripts" / "install.py"
-# Starts the server without its development mode and adds a zone.
+# Starts the server without its development mode, adds a zone and looks at ElevenLabs.
 START = """
 import asyncio, sys
 from pathlib import Path
@@ -40,6 +40,13 @@ async def main():
             while provider._zone is None:
                 await asyncio.sleep(0.01)
         print("a zone with", len(provider._zone.lights), "light")
+
+        manifest = mass.get_provider_manifest("elevenlabs_tts")
+        assert manifest.has_setup_flow
+        assert manifest.icon_images
+        title = "setup_flow.user.title"
+        shown = mass.translations.get_translation(title, owner="elevenlabs_tts")
+        assert shown == "Connect to ElevenLabs", shown
 
 asyncio.run(main())
 """
@@ -69,10 +76,11 @@ def _run(server: Path, *command: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_an_installed_plugin_works_without_development_mode(server: Path, tmp_path: Path) -> None:
+def test_installed_plugins_work_without_development_mode(server: Path, tmp_path: Path) -> None:
     installed = _run(server, str(INSTALL))
     assert installed.returncode == 0, installed.stderr
     assert (server / "providers" / "light_controller" / "NOTICE").is_file()
+    assert (server / "providers" / "elevenlabs_tts" / "LICENSE").is_file()
     started = _run(server, "-c", START, str(tmp_path / "data"))
     assert started.returncode == 0, started.stderr
     assert "a zone with 1 light" in started.stdout
@@ -83,7 +91,15 @@ def test_an_installed_plugin_works_without_development_mode(server: Path, tmp_pa
     assert "already has a provider" in again.stderr
 
 
-def test_a_server_that_cannot_load_the_plugin_is_refused(server: Path) -> None:
+@pytest.mark.parametrize("domain", ["elevenlabs_tts", "light_controller"])
+def test_a_server_that_has_one_of_the_plugins_is_refused(server: Path, domain: str) -> None:
+    (server / "providers" / domain).mkdir()
+    installed = _run(server, str(INSTALL))
+    assert installed.returncode != 0
+    assert f"already has a provider {domain}" in installed.stderr
+
+
+def test_a_server_that_cannot_load_a_plugin_is_refused(server: Path) -> None:
     shutil.rmtree(server / "models")
     installed = _run(server, str(INSTALL))
     assert installed.returncode != 0
