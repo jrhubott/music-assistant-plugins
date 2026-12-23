@@ -1,0 +1,15 @@
+{
+  "back": "Atgal",
+  "cancel": "Atšaukti",
+  "close": "Uždaryti",
+  "search": "Paieška",
+  "more_options": "Daugiau parinkčių",
+  "fields.voice": "Balsas",
+  "fields.language": "Kalba",
+  "customize.segment_templates.weather": "Orai",
+  "customize.segment_templates.news": "Naujienos",
+  "customize.segment_templates.sign_off": "Atsijungti",
+  "hosts.card.edit": "Redaguoti",
+  "hosts.editor.default_voice": "Numatytasis",
+  "create.playlist_search": "Ieškoti grojaraščių"
+}

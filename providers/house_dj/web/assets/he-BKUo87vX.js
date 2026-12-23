@@ -1,0 +1,1 @@
+var e=`חזור`,t=`סגור`,n=`חיפוש`,r=`אפשרויות נוספות`,i={back:e,close:t,search:n,more_options:r};export{e as back,t as close,i as default,r as more_options,n as search};

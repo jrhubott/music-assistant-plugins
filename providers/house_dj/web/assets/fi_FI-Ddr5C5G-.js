@@ -1,0 +1,1 @@
+var e=`Takaisin`,t=`Peruuttaa`,n=`Sulje`,r=`Haku`,i=`Lisää asetuksia`,a={back:e,cancel:t,close:n,search:r,more_options:i};export{e as back,t as cancel,n as close,a as default,i as more_options,r as search};

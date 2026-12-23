@@ -25,6 +25,23 @@ touch them. Each is a folder in `providers/`; its README explains it.
 - Tests never contact ElevenLabs; `FakeElevenLabs` answers for it.
 - `speech_cues` exists only on servers built from the fork.
 
+## House DJ
+
+- The page in `providers/house_dj/web/` is built from `web/house_dj/`. After a change there, run
+  `pnpm check` and `pnpm build` in that folder and commit the result.
+- The server runs the page in a sandbox: it has no storage and no cookies, and reaches only the
+  addresses below its own. `web.py` answers those, as the user who opened the page.
+- A command of the page needs the same scope as the command of the API that it calls.
+- The texts of the page are in `web/house_dj/src/translations/`, those of the settings in
+  `strings.json`.
+- `compat.py` holds everything that differs between servers. Blending the voice into the music, and
+  `speech_cues`, exist only on servers built from the fork.
+- On the development server a queue has an id of its own; on the stable one it is that of its player.
+- The takeover from AI Radio runs once, and changes AI Radio only after House DJ has loaded. It never
+  changes AI Radio's files.
+- Keep the `house_dj_...` keys of `extra_attributes`: queues are stored with them.
+- Tests never contact an AI or a voice.
+
 ## House Party
 
 - The pages in `providers/house_party/web/` are built from `web/house_party/`. After a change there,

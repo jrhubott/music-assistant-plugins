@@ -1,0 +1,79 @@
+{
+  "config_entries": {
+    "timezone": {
+      "label": "Timezone",
+      "description": "IANA timezone (e.g. Europe/Amsterdam) used to resolve the current time for stations."
+    },
+    "weather_city": {
+      "label": "Weather City",
+      "description": "City used to look up the weather forecast for stations that reference it."
+    },
+    "weather_country": {
+      "label": "Weather Country",
+      "description": "Country used to look up the weather forecast for stations that reference it."
+    },
+    "weather_provider": {
+      "label": "Weather Provider",
+      "description": "Service used to fetch the weather forecast for stations that reference it.",
+      "options": {
+        "open_meteo": "Open-Meteo",
+        "disabled": "Disabled"
+      }
+    },
+    "weather_timeout_seconds": {
+      "label": "Weather Request Timeout",
+      "description": "How long to wait for the weather provider to respond, in seconds, before giving up."
+    },
+    "guest_requests": {
+      "label": "Mention Party Requests",
+      "description": "Let the host mention who requested the songs around a break at a party, and pass on the messages of those guests. The AI is told to leave out anything offensive, but it can miss something. Remove a shout-out in the party screen to keep it off the air."
+    },
+    "voice_blend": {
+      "label": "Blend Voice With Music",
+      "description": "Bring the host in over the end of one song and carry it into the start of the next, like a radio DJ. Follows the crossfade of the player: with crossfade off, the host talks between the songs. The host talks over a song for at most the crossfade duration, and stops before the singing when it is known where that starts."
+    },
+    "voice_blend_whole_break": {
+      "label": "Keep Music Under Whole Break",
+      "description": "Keep the song that ends playing quietly under the host until the next song comes in, also when the break is longer than the crossfade. The host then starts earlier in the song. At most 45 seconds of the song are used, and never more than half of it."
+    },
+    "voice_blend_music_dip": {
+      "label": "Music Dip Under Voice",
+      "description": "How many decibels the music drops while the host talks over it. A higher value makes the voice stand out more, 0 keeps the music at full volume."
+    },
+    "tts_loudness_boost": {
+      "label": "Voice Volume",
+      "description": "How loud the host is compared to the music, in decibels. 0 is as loud as the music, a lower value makes the host quieter and a higher value louder. A change applies from the next break. Only works while volume normalization is on."
+    }
+  },
+  "setup_flow": {
+    "user": {
+      "title": "Set up House DJ",
+      "description": "Pick the AI engine that writes the moderator sections and the text-to-speech engine that voices them. Optionally set a weather location for stations that mention the weather."
+    },
+    "abort": {
+      "no_ai_engine": "House DJ needs an AI engine. Set up a plugin that provides AI first, for example the Home Assistant plugin with an AI task entity.",
+      "no_tts_engine": "House DJ needs a text-to-speech engine. Set up a plugin that provides text-to-speech first, for example the Home Assistant plugin with a TTS entity."
+    }
+  },
+  "errors": {
+    "house_dj_no_ai_engine": "House DJ cannot start because no AI engine is available. Set up a plugin that provides AI, for example the Home Assistant plugin with an AI task entity.",
+    "house_dj_no_tts_engine": "House DJ cannot start because no text-to-speech engine is available. Set up a plugin that provides text-to-speech, for example the Home Assistant plugin with a TTS entity.",
+    "house_dj_needs_playback_method": "The AI DJ can not talk over the intro of the next song with the current playback method of {0}. Pick \"Continuous stream\" as playback method in the settings of {0}.",
+    "house_dj_needs_leader_playback_method": "The AI DJ can not talk over the intro of the next song on {0} with the playback method of {1}, which leads it. Pick \"Continuous stream\" as playback method in the settings of {1}.",
+    "house_dj_no_host": "Create a host on the House DJ page first."
+  },
+  "manifest": {
+    "description": "An AI host talks between your songs, like a radio DJ: on any queue, or as a show made from a playlist."
+  },
+  "page": {
+    "label": "House DJ"
+  },
+  "menu_actions": {
+    "play_show": {
+      "label": "Play with House DJ"
+    }
+  },
+  "config_actions": {
+    "playing_show": "Playing {0}"
+  }
+}

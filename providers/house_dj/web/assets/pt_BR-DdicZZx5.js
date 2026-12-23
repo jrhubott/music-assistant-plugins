@@ -1,0 +1,1 @@
+var e=`Voltar`,t=`Cancelar`,n=`Fechar`,r=`Busca`,i=`Mais opções`,a=`Mostrar mais`,o=`Mostrar menos`,s={back:e,cancel:t,close:n,search:r,more_options:i,show_more:a,show_less:o};export{e as back,t as cancel,n as close,s as default,i as more_options,r as search,o as show_less,a as show_more};
