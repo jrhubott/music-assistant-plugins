@@ -57,6 +57,19 @@ def is_queue_id(value: str) -> bool:
     return pattern is not None and pattern.fullmatch(value) is not None
 
 
+def step_pending(mass: MusicAssistant, queue_id: str) -> bool:
+    """
+    Return whether a queue is about to play the item that Next or Previous put it on.
+
+    The server shows that item at once and plays it a second later. It has no public way to tell,
+    so a server that does this differently counts as never having a step pending.
+
+    :param mass: The Music Assistant server.
+    :param queue_id: The queue.
+    """
+    return f"queue_play_index_{queue_id}" in getattr(mass, "_tracked_timers", ())
+
+
 def speech_cues(engine: TTSEngine) -> tuple[str, ...]:
     """
     Return the delivery cues a voice performs, which only some servers can tell.

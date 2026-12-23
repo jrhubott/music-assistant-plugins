@@ -91,6 +91,10 @@ class DJQueueState:
     clip_counter: int = 0
     # queue_item_id of the DJ clip whose current play got its aired stamp, empty between clips
     airing_clip_id: str = ""
+    # queue_item_id of the item the queue was last seen on
+    current_item_id: str = ""
+    # queue_item_id of the DJ clip that a skip of the song before it passes over
+    skipped_clip_id: str = ""
     # wall-clock time at which each section last aired on this queue; unlike the stamps on
     # the queue items these outlive a queue clear or replace
     aired_sections: dict[str, float] = field(default_factory=dict)

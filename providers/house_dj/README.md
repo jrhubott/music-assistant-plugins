@@ -27,6 +27,8 @@ Open "House DJ" in the menu of Music Assistant:
 The menu of a playlist also has "Play with House DJ". It plays the show of that playlist, and makes
 one with your first host if there is none.
 
+Next goes straight to the next song, without the break in between.
+
 The page has to be opened again from the menu after 12 hours, or after 15 minutes without a
 connection. Editing hosts and shows takes an administrator.
 
