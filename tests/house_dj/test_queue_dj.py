@@ -3070,3 +3070,101 @@ async def test_a_section_id_with_a_comma_survives_replanning_and_guards_the_hour
     await dj._replan_queue("queue-1")
 
     assert (replanned.queue_item_id, len(queues._items)) == (original.queue_item_id, len(fresh))
+
+
+def _skippable(
+    tmp_path: Path, *, on: int, step: bool = True
+) -> tuple[ReplanQueueDJ, list[FakeQueueItem], list[int]]:
+    """Return a DJ on a playing song-break-song queue, its items, and where each Next went."""
+    songs = [_track(1), _track(2)]
+    items = [songs[0], _dj_clip(songs[1].queue_item_id, "s"), songs[1]]
+    dj = _make_replan_dj(tmp_path, items)
+    queue = dj.player_queues._queue
+    queue.state = PlaybackState.PLAYING
+    queue.current_index, queue.current_item = on, items[on]
+    steps: list[int] = []
+
+    async def _next(_queue_id: str) -> None:
+        index = cast("int", queue.current_index) + 1
+        steps.append(index)
+        queue.current_index, queue.current_item = index, items[index]
+
+    fakes: Any = dj.mass
+    fakes.player_queues.next = _next
+    fakes._tracked_timers = {"queue_play_index_queue-1": None} if step else {}
+    return dj, items, steps
+
+
+async def _move_queue(dj: ReplanQueueDJ, items: list[FakeQueueItem], index: int) -> None:
+    """Put the queue on another item and let the DJ handle the event of it."""
+    queue = dj.player_queues._queue
+    queue.current_index, queue.current_item = index, items[index]
+    await dj._on_dj_queue_event(MassEvent(EventType.QUEUE_UPDATED, "queue-1"))
+
+
+@pytest.mark.parametrize(
+    ("start", "step", "expected"),
+    [
+        pytest.param(0, True, [2], id="next-passes-over-the-break"),
+        pytest.param(0, False, [], id="the-end-of-a-song-plays-the-break"),
+        pytest.param(2, True, [], id="previous-plays-the-break-again"),
+    ],
+)
+async def test_only_a_skip_passes_over_the_break(
+    tmp_path: Path, start: int, step: bool, expected: list[int]
+) -> None:
+    """Only Next on the song before a break goes on to the next song, and airs no break."""
+    dj, items, steps = _skippable(tmp_path, on=start, step=step)
+    await _move_queue(dj, items, start)
+
+    await _move_queue(dj, items, 1)
+
+    assert steps == expected
+    assert (ATTR_AIRED_AT in items[1].extra_attributes) is not bool(expected)
+
+
+async def test_a_skip_onto_an_outro_plays_it(tmp_path: Path) -> None:
+    """An outro has no song after it, so a skip of the last song still ends the show with it."""
+    dj, items, steps = _skippable(tmp_path, on=0)
+    del items[2]
+    await _move_queue(dj, items, 0)
+
+    await _move_queue(dj, items, 1)
+
+    assert steps == []
+    assert ATTR_AIRED_AT in items[1].extra_attributes
+
+
+async def test_events_during_a_skip_neither_skip_again_nor_air_the_break(tmp_path: Path) -> None:
+    """An event that arrives while the skip waits for the player leaves the break alone."""
+    dj, items, _steps = _skippable(tmp_path, on=0)
+    calls = 0
+
+    async def _slow_next(_queue_id: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await dj._on_dj_queue_event(MassEvent(EventType.QUEUE_UPDATED, "queue-1"))
+
+    cast("Any", dj.mass).player_queues.next = _slow_next
+    await _move_queue(dj, items, 0)
+
+    await _move_queue(dj, items, 1)
+
+    assert calls == 1
+    assert ATTR_AIRED_AT not in items[1].extra_attributes
+
+
+async def test_a_break_that_cannot_be_skipped_airs(tmp_path: Path) -> None:
+    """A refused step leaves the queue on the break, which then counts as aired."""
+    dj, items, _steps = _skippable(tmp_path, on=0)
+
+    async def _refuse(_queue_id: str) -> None:
+        raise InvalidCommand("busy")
+
+    cast("Any", dj.mass).player_queues.next = _refuse
+    await _move_queue(dj, items, 0)
+
+    await _move_queue(dj, items, 1)
+
+    assert ATTR_AIRED_AT in items[1].extra_attributes

@@ -11,11 +11,11 @@ from uuid import uuid4
 
 import aiofiles
 from music_assistant_models.enums import EventType, PlaybackState
-from music_assistant_models.errors import InvalidDataError
+from music_assistant_models.errors import InvalidDataError, MusicAssistantError
 
 from music_assistant.helpers.json import async_json_loads, json_loads
 
-from .compat import is_queue_id, player_id_for, queue_id_for
+from .compat import is_queue_id, player_id_for, queue_id_for, step_pending
 from .constants import (
     ATTR_AIRED_AT,
     ATTR_GAP_NEXT_ID,
@@ -399,6 +399,7 @@ class HouseDJQueueDJMixin:
                     armed.player_id = player_id
                     self.mass.players.keep_player(player_id)
                     self.signal_provider_event({"event": EVENT_QUEUE_DJ_UPDATED})
+                await self._pass_over_skipped_clip(queue_id)
                 self._stamp_airing_dj_clip(queue_id)
                 self._schedule_replan(queue_id)
                 await self._maybe_detach_show_dj(queue_id)
@@ -923,14 +924,56 @@ class HouseDJQueueDJMixin:
                 seconds += item.duration or FALLBACK_TRACK_SECONDS
         return seconds
 
+    async def _pass_over_skipped_clip(self, queue_id: str) -> None:
+        """Move on to the next song when Next on a song put the queue on the break after it."""
+        state = self._dj_queues[queue_id]
+        queue = self.mass.player_queues.get(queue_id)
+        current = queue.current_item if queue is not None else None
+        current_id = current.queue_item_id if current is not None else ""
+        previous_id, state.current_item_id = state.current_item_id, current_id
+        if current_id == previous_id:
+            return
+        state.skipped_clip_id = ""
+        if queue is None or current is None or not current.extra_attributes.get(ATTR_QUEUE_DJ):
+            return
+        items = self._dj_queue_items(queue_id)
+        index = next((i for i, item in enumerate(items) if item.queue_item_id == current_id), None)
+        if (
+            not index
+            # Previous comes from the song after the break, and plays the break again
+            or items[index - 1].queue_item_id != previous_id
+            # an outro has no song after it to move on to
+            or index + 1 >= len(items)
+        ):
+            return
+        # set before the waits below, so an event during them does not count the break as aired
+        state.skipped_clip_id = current_id
+        # the event of a step runs this before the server has booked the step
+        await asyncio.sleep(0)
+        if queue.current_item is not current:
+            return
+        if not step_pending(self.mass, queue_id):
+            state.skipped_clip_id = ""
+            return
+        try:
+            # another step restarts the second the server waits, so the break never starts
+            await self.mass.player_queues.next(queue_id)
+        except MusicAssistantError as err:
+            state.skipped_clip_id = ""
+            self.logger.debug("Could not skip the break on queue %s: %s", queue_id, err)
+
     def _stamp_airing_dj_clip(self, queue_id: str) -> None:
         """Stamp the DJ clip the queue is playing with the moment it started airing."""
-        state = self._dj_queues[queue_id]
+        if (state := self._dj_queues.get(queue_id)) is None:
+            # switched off while a skip was passed on
+            return
         queue = self.mass.player_queues.get(queue_id)
         playing = queue is not None and queue.state == PlaybackState.PLAYING
         current = queue.current_item if queue is not None and playing else None
         if current is None or not current.extra_attributes.get(ATTR_QUEUE_DJ):
             state.airing_clip_id = ""
+            return
+        if state.skipped_clip_id == current.queue_item_id:
             return
         # the signal below fires the events this runs on, and a clip that plays again (a step
         # back, a repeated queue, a resume) airs anew, so the stamp is set once per play

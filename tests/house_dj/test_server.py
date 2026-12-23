@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import shutil
 from collections.abc import AsyncGenerator
@@ -13,9 +14,11 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 from music_assistant_models.auth import UserRole
-from music_assistant_models.enums import ProviderFeature
+from music_assistant_models.enums import PlaybackState, ProviderFeature
+from music_assistant_models.player_queue import PlayerQueue
 from music_assistant_models.queue_item import QueueItem
 
+from music_assistant.controllers.player_queues.state import PlayerQueueData
 from music_assistant.controllers.webserver.helpers.auth_middleware import user_auth_context
 from music_assistant.helpers import plugin_engines
 from music_assistant.mass import MusicAssistant
@@ -350,3 +353,44 @@ def _queue_item(name: str, attributes: dict[str, Any]) -> QueueItem:
     item = QueueItem(queue_id="den", queue_item_id=name, name=name, duration=10)
     item.extra_attributes = attributes
     return item
+
+
+@pytest.mark.usefixtures("engines")
+async def test_next_goes_to_the_next_song_instead_of_the_break(
+    mass: MusicAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real Next of the server puts the queue on the break, and House DJ moves it on."""
+    step = await mass.config.setup_provider(DOMAIN)
+    await mass.config.submit_setup_flow(
+        step.flow_id, {"ai_engine": "voices/writer", "tts_engine": "voices/speaker"}
+    )
+    await _settle(mass)
+    provider: Any = mass.get_provider(DOMAIN)
+    assert provider is not None
+    items = [QueueItem(queue_id="den", queue_item_id=i, name=i, duration=200) for i in "abc"]
+    items[1].extra_attributes = {"house_dj_queue_dj": True, "house_dj_gap_next_id": "c"}
+    queue = PlayerQueue(
+        queue_id="den", active=True, display_name="Den", available=True, items=len(items)
+    )
+    queue.state = PlaybackState.PLAYING
+    queue.current_index, queue.current_item = 0, items[0]
+    controller: Any = mass.player_queues
+    controller._queue_data["den"] = PlayerQueueData(queue=queue, items=items)
+    monkeypatch.setattr(mass.players, "get_player", lambda *_args, **_kwargs: None)
+    moved: list[int] = []
+    arrived = asyncio.Event()
+
+    async def _move(_queue_id: str, index: int, _starts_player: bool) -> None:
+        moved.append(index)
+        arrived.set()
+
+    monkeypatch.setattr(controller, "_move_to_index", _move)
+    provider._arm_dj_state("den", next(iter(provider._hosts)))
+    controller.signal_update("den")
+    await asyncio.sleep(0.05)
+
+    await controller.next("den")
+    await asyncio.wait_for(arrived.wait(), 5)
+
+    assert moved == [2]
+    assert "house_dj_aired_at" not in items[1].extra_attributes
