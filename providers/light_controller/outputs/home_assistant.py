@@ -11,7 +11,7 @@ from music_assistant_models.enums import ConfigEntryType
 
 from ..adapters.mqtt import HassMqtt
 from ..drivers.home_assistant import HomeAssistantDriver, remove_device
-from .base import DriverContext, OutputError, OutputKind
+from .base import DriverContext, Output, OutputError, OutputKind
 
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
@@ -72,10 +72,10 @@ class HomeAssistantKind(OutputKind[HomeAssistantSettings]):
         return HomeAssistantSettings(str(values["name"]).strip())
 
     async def create_driver(
-        self, settings: Sequence[HomeAssistantSettings], context: DriverContext
+        self, outputs: Sequence[Output[HomeAssistantSettings]], context: DriverContext
     ) -> HomeAssistantDriver:
         """Return a driver."""
-        [device] = settings
+        [device] = [output.settings for output in outputs]
         return HomeAssistantDriver(device.name, _device_id(context), HassMqtt(context.mass).publish)
 
     async def removed(self, settings: HomeAssistantSettings, context: DriverContext) -> None:

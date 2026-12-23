@@ -28,6 +28,8 @@ class FakeHueBridge:
         self.fail_starts = 0
         self.start_delay_s = 0.0
         self.button_pressed = True
+        # the light and the place of each channel, in every area
+        self.lights = [("left", (-1.0, 0.5, 0.0)), ("right", (1.0, 0.5, 0.0))]
         app = web.Application()
         app.router.add_get(_PATH, self._list)
         app.router.add_get(_PATH + "/{area}", self._get)
@@ -49,8 +51,12 @@ class FakeHueBridge:
 
     def _describe(self, area: str) -> dict[str, Any]:
         channels = [
-            {"channel_id": index, "position": {"x": x, "y": 0.5, "z": 0.0}}
-            for index, x in enumerate((-1.0, 1.0))
+            {
+                "channel_id": index,
+                "position": {"x": x, "y": y, "z": z},
+                "members": [{"service": {"rid": light, "rtype": "entertainment"}, "index": 0}],
+            }
+            for index, (light, (x, y, z)) in enumerate(self.lights)
         ]
         return {
             "id": area,

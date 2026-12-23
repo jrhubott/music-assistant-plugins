@@ -71,6 +71,11 @@ class Output[SettingsT: OutputSettings]:
     kind: OutputKind[SettingsT]
     settings: SettingsT
 
+    @property
+    def key_prefix(self) -> str:
+        """Return what the keys of its lights start with."""
+        return f"{self.output_id}/"
+
 
 class OutputKind[SettingsT: OutputSettings](ABC):
     """One way to reach lights or other systems. To add a protocol, implement this and list it in `OUTPUT_KINDS`."""
@@ -79,6 +84,9 @@ class OutputKind[SettingsT: OutputSettings](ABC):
     name: ClassVar[str]
     # The delay of its lights unless the user sets another.
     default_latency_ms: ClassVar[int] = 0
+    # The app that knows where the lights really are, as the editor names it; empty when they are
+    # only put on a row until the user places them.
+    positions_from: ClassVar[str] = ""
 
     @abstractmethod
     def load(self, data: Mapping[str, Any]) -> SettingsT:
@@ -125,13 +133,28 @@ class OutputKind[SettingsT: OutputSettings](ABC):
         return output.output_id
 
     @abstractmethod
-    async def create_driver(self, settings: Sequence[SettingsT], context: DriverContext) -> Driver:
+    async def create_driver(
+        self, outputs: Sequence[Output[SettingsT]], context: DriverContext
+    ) -> Driver:
         """
-        Return a new driver.
+        Return a new driver, without contacting anything.
 
-        :param settings: The settings of the outputs that share the driver, usually one.
+        Each of its lights needs a `Light.key` that starts with the `key_prefix` of its output, so
+        that the user can place it.
+
+        :param outputs: The outputs that share the driver, usually one.
         :param context: The zone it is for.
         """
+
+    async def refreshed(self, settings: SettingsT, context: DriverContext) -> SettingsT:
+        """
+        Return the settings with what the device tells now, such as its lights and their places.
+
+        :param settings: The settings of an output.
+        :param context: The zone it is for.
+        :raises Exception: When the device does not tell; the settings still hold.
+        """
+        return settings
 
     def leaves_behind(self, before: SettingsT, after: SettingsT) -> bool:
         """

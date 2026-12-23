@@ -12,7 +12,7 @@ from music_assistant_models.enums import ConfigEntryType
 
 from ..drivers.e131 import DEFAULT_PRIORITY, MAX_PRIORITY, MAX_UNIVERSE
 from ..drivers.e131_music import MAX_ADDRESS, E131MusicDriver
-from .base import DriverContext, OutputKind
+from .base import DriverContext, Output, OutputKind
 from .forms import FieldError, check_range, number, whole
 
 if TYPE_CHECKING:
@@ -80,10 +80,10 @@ class E131MusicKind(OutputKind[E131MusicSettings]):
                 return settings
 
     async def create_driver(
-        self, settings: Sequence[E131MusicSettings], context: DriverContext
+        self, outputs: Sequence[Output[E131MusicSettings]], context: DriverContext
     ) -> E131MusicDriver:
         """Return a driver."""
-        [music] = settings
+        [music] = [output.settings for output in outputs]
         return E131MusicDriver(
             music.name,
             universe=music.universe,

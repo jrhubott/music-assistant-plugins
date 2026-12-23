@@ -177,4 +177,4 @@ known-first-party = [
 
 [tool.codespell]
 ignore-words-list = "acn,hass,listenin"
-skip = "uv.lock,LICENSE,*/translations/*,*/house_dj/web/*,*/house_party/web/*,*/node_modules/*,pnpm-lock.yaml"
+skip = "uv.lock,LICENSE,*/translations/*,*/house_dj/web/*,*/house_party/web/*,*/light_controller/web/*,*/node_modules/*,pnpm-lock.yaml"

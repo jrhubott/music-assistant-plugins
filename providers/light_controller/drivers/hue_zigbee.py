@@ -15,6 +15,7 @@ from hue_entertainment import (
 
 from ..engine.light import Light, row_positions
 from .hue import DEFAULT_LATENCY_US, HueDriver
+from .shared_line import SharedLine
 
 LOGGER = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ class LampsMissingError(Exception):
 class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
     """Streams to lamps over Zigbee. A network takes one stream at a time."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the network, and what to know about the lamps
         self,
         name: str,
         lamps: Sequence[HueLamp],
@@ -75,6 +76,7 @@ class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
         *,
         positions: Sequence[tuple[float, float, float]] | None = None,
         latency_us: int = DEFAULT_LATENCY_US,
+        key_prefix: str = "",
     ) -> None:
         """
         Initialize the driver.
@@ -84,12 +86,17 @@ class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
         :param find_network: Looks the network up; raises when there is none.
         :param positions: The place of each zone of each lamp in turn; a row without them.
         :param latency_us: Time until the lights show a frame.
+        :param key_prefix: What the keys of the lights start with.
         """
         self._zones = [(lamp, zone) for lamp in lamps for zone in range(lamp.zones)]
         super().__init__(name, range(len(self._zones)), latency_us=latency_us)
         self._find_network = find_network
         self._lights = tuple(
-            Light(lamp.name if lamp.zones == 1 else f"{lamp.name} {zone + 1}", position)
+            Light(
+                lamp.name if lamp.zones == 1 else f"{lamp.name} {zone + 1}",
+                position,
+                f"{key_prefix}{lamp.ieee}/{zone}",
+            )
             for (lamp, zone), position in zip(
                 self._zones, positions or row_positions(len(self._zones)), strict=True
             )
@@ -102,6 +109,10 @@ class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
     def lights(self) -> Sequence[Light]:
         """Return a light per zone."""
         return self._lights
+
+    async def is_free(self) -> bool:
+        """Return whether this server has no stream; lamps that another app uses are never taken."""
+        return SharedLine.to(_device(await self._find_network())).is_free
 
     async def _make_session(self) -> tuple[ZigbeeEntertainmentSession, str]:
         """Return a session for the lamps that are on the network."""
@@ -121,7 +132,7 @@ class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
                 ", ".join(sorted(missing)),
             )
         session = ZigbeeEntertainmentSession(network.url, lights, idle_timeout=0)
-        return session, f"zigbee {network.url}"
+        return session, _device(network)
 
     async def _start_session(self, session: ZigbeeEntertainmentSession) -> None:
         """Start the stream; waits without failing for lamps in use and for a lost network."""
@@ -150,3 +161,8 @@ class HueZigbeeDriver(HueDriver[ZigbeeEntertainmentSession]):
         if not self._is_waiting:
             LOGGER.info("Waiting to stream to '%s': %s", self._name, reason)
         self._is_waiting = True
+
+
+def _device(network: ZigbeeNetwork) -> str:
+    """Return what the line to a network is known by."""
+    return f"zigbee {network.url}"

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from typing import Final
 
 from .audio.events import FeatureEvent
 from .audio.pipeline import AudioPipeline
@@ -13,11 +14,17 @@ from .effects.base import Effect
 from .effects.report import ShowReport
 from .frames.frame import Frame
 from .frames.stage import FrameStage
-from .light import Light
+from .identify import Flash, LightsBusyError, LightsUnreachableError, resting
+from .light import Light, Position, place_lights
 from .outputs.driver import Driver
 from .outputs.runner import OutputRunner
 
 LOGGER = logging.getLogger(__name__)
+
+# How long lights may take to answer before they flash.
+_IDENTIFY_TIMEOUT_S: Final[float] = 10.0
+# Without music, the lights stay taken for this long after a flash, so that the next is at once.
+_IDENTIFY_LINGER_S: Final[float] = 4.0
 
 
 class Zone:
@@ -35,6 +42,8 @@ class Zone:
         show: ShowReport | None = None,
         render_rate_hz: float = 30.0,
         stop_delay_s: float = 2.0,
+        moved: Mapping[str, Position] | None = None,
+        on_session: Callable[[], None] | None = None,
     ) -> None:
         """
         Initialize the zone; nothing runs until it is started.
@@ -49,12 +58,16 @@ class Zone:
         :param render_rate_hz: Frames to render per second.
         :param stop_delay_s: How long the lights stay on after the music ends, so that a next
             track does not switch them off and on.
+        :param moved: The places the user chose for lights, by their key.
+        :param on_session: Called each time the lights are taken over for music.
         """
         self.name = name
-        self.lights = tuple(light for driver in drivers for light in driver.lights)
+        # the lights where their outputs place them, and as the effect sees them
+        self.default_lights = tuple(light for driver in drivers for light in driver.lights)
+        self.lights = self.default_lights
         self.show = show or ShowReport()
-        # an effect needs a light to decide anything, also when it is only reported
-        self._stage = self.lights or (Light("none"),)
+        self._stage: tuple[Light, ...] = ()
+        self.place(moved or {})
         self._source = source
         self._pipeline = pipeline
         self._effect = effect
@@ -68,6 +81,12 @@ class Zone:
         self._closing: set[asyncio.Task[None]] = set()
         self._rendered_us: int | None = None
         self._render_failed = False
+        self._on_session = on_session
+        self._flash: Flash | None = None
+        # the drivers that run without music, only for flashes
+        self._trial: asyncio.Task[None] | None = None
+        self._trial_runners: list[OutputRunner] = []
+        self._trial_until_s = 0.0
 
     @property
     def is_active(self) -> bool:
@@ -83,6 +102,44 @@ class Zone:
     def effect(self, effect: Effect) -> None:
         self._effect = effect
 
+    def place(self, moved: Mapping[str, Position], defaults: Sequence[Light] | None = None) -> None:
+        """
+        Change where the lights are, also while music plays.
+
+        :param moved: The places the user chose, by the key of the light.
+        :param defaults: The same lights in the same order, where their outputs place them now.
+        :raises ValueError: When these are not the same lights.
+        """
+        if defaults is not None:
+            if not is_same_lights(self.default_lights, defaults):
+                raise ValueError("The lights of a zone can not change while it exists")
+            self.default_lights = tuple(defaults)
+        self.lights = place_lights(self.default_lights, moved)
+        # an effect needs a light to decide anything, also when it is only reported
+        self._stage = self.lights or (Light("none"),)
+
+    async def identify(self, keys: Collection[str]) -> None:
+        """
+        Make lights flash, on top of the show when there is one.
+
+        Never takes lights away from another show.
+
+        :param keys: The keys of the lights.
+        :raises LightsBusyError: When another show has them.
+        :raises LightsUnreachableError: When they do not answer.
+        """
+        indexes = [index for index, light in enumerate(self.lights) if light.key in keys]
+        runners = self._runners_of(indexes)
+        if not self.is_active:
+            await self._start_trial(runners)
+        try:
+            async with asyncio.timeout(_IDENTIFY_TIMEOUT_S):
+                while not all(runner.driver.is_ready for runner in runners):  # noqa: ASYNC110
+                    await asyncio.sleep(0.05)
+        except TimeoutError as err:
+            raise LightsUnreachableError from err
+        self._flash = Flash(indexes)
+
     async def start(self) -> None:
         """Start following the source."""
         await self._source.start(self)
@@ -91,6 +148,7 @@ class Zone:
         """Stop following the source and give the lights back."""
         await self._source.stop()
         self._end_session()
+        self._end_trial()
         if self._closing:
             await asyncio.wait(set(self._closing))
 
@@ -98,7 +156,10 @@ class Zone:
         """Take the lights over, or keep them for the next track."""
         self._cancel_stop_timer()
         if not self.is_active:
+            self._end_trial()
             self._session = asyncio.create_task(self._run_session(set(self._closing)))
+            if self._on_session is not None:
+                self._on_session()
 
     def on_event(self, event: FeatureEvent) -> None:
         """Hand a music feature to the pipeline."""
@@ -165,9 +226,15 @@ class Zone:
             frame = stage.process(frame)
         if len(frame.colors) != len(self._stage):
             raise ValueError(f"{len(frame.colors)} colors for {len(self._stage)} lights")
+        colors = frame.colors
+        if self._flash is not None:
+            if self._flash.is_over(show_us):
+                self._flash = None
+            else:
+                colors = self._flash.apply(show_us, colors)
         return Frame(
             show_us,
-            frame.colors if self.lights else (),
+            colors if self.lights else (),
             state.with_part(self._effect.report(self.show)),
         )
 
@@ -187,6 +254,82 @@ class Zone:
         finally:
             await asyncio.gather(*(runner.stop() for runner in self._runners))
 
+    def _runners_of(self, indexes: Collection[int]) -> list[OutputRunner]:
+        """Return what runs the lights at these places."""
+        return [runner for runner, part in self._parts() if any(index in part for index in indexes)]
+
+    def _parts(self) -> Iterator[tuple[OutputRunner, range]]:
+        """Yield what runs each output, with the places of its lights in the zone."""
+        first = 0
+        for runner in self._runners:
+            last = first + len(runner.driver.lights)
+            yield runner, range(first, last)
+            first = last
+
+    async def _start_trial(self, runners: Sequence[OutputRunner]) -> None:
+        """Take the lights of some outputs over without music."""
+        if self._closing:
+            await asyncio.wait(set(self._closing))
+        new = [runner for runner in runners if runner not in self._trial_runners]
+        for runner in new:
+            try:
+                async with asyncio.timeout(_IDENTIFY_TIMEOUT_S):
+                    is_free = await runner.driver.is_free()
+            except Exception as err:
+                raise LightsUnreachableError from err
+            if not is_free:
+                raise LightsBusyError
+        if self.is_active:
+            # music started in the meantime, and with it the lights
+            return
+        # a start may take as long as `identify` waits for it
+        now_s = asyncio.get_running_loop().time()
+        self._trial_until_s = now_s + _IDENTIFY_TIMEOUT_S + _IDENTIFY_LINGER_S
+        self._trial_runners.extend(r for r in new if r not in self._trial_runners)
+        if self._trial is None:
+            self._trial = asyncio.create_task(self._run_trial(self._trial_runners))
+
+    async def _run_trial(self, runners: list[OutputRunner]) -> None:
+        """Show the flashes until there were none for a while, then give the lights back."""
+        loop = asyncio.get_running_loop()
+        try:
+            while loop.time() < self._trial_until_s:
+                now_us = int(loop.time() * 1_000_000)
+                colors = resting(len(self.lights))
+                if self._flash is not None:
+                    self._trial_until_s = loop.time() + _IDENTIFY_LINGER_S
+                    if self._flash.is_over(now_us):
+                        self._flash = None
+                    else:
+                        colors = self._flash.apply(now_us, colors)
+                for runner, part in self._parts():
+                    if runner in runners:
+                        runner.start()
+                        lead_us = runner.driver.capabilities.latency_us
+                        runner.offer(Frame(now_us + lead_us, colors[part.start : part.stop]))
+                        runner.tick(now_us)
+                await asyncio.sleep(self._period_s)
+        finally:
+            if self._trial_runners is runners:
+                self._leave_trial()
+            await asyncio.gather(*(runner.stop() for runner in runners))
+
+    def _leave_trial(self) -> None:
+        """Let the lights go; whoever wants them next waits until they are given back."""
+        trial, self._trial = self._trial, None
+        self._trial_runners = []
+        self._flash = None
+        if trial is not None:
+            self._closing.add(trial)
+            trial.add_done_callback(self._closing.discard)
+
+    def _end_trial(self) -> None:
+        """Stop the flashes that run without music."""
+        trial = self._trial
+        if trial is not None:
+            self._leave_trial()
+            trial.cancel()
+
     def _end_session(self) -> None:
         """Forget the music and start giving the lights back."""
         self._cancel_stop_timer()
@@ -202,3 +345,15 @@ class Zone:
         if self._stop_timer is not None:
             self._stop_timer.cancel()
             self._stop_timer = None
+
+
+def is_same_lights(before: Sequence[Light], after: Sequence[Light]) -> bool:
+    """
+    Return whether two lists hold the same lights in the same order, wherever they are.
+
+    :param before: The lights until now; one without a key counts as the one that has its place.
+    :param after: The lights as they are now.
+    """
+    return len(before) == len(after) and all(
+        old.key in ("", new.key) for old, new in zip(before, after, strict=True)
+    )

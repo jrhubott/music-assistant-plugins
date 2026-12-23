@@ -11,6 +11,7 @@
       "label": "What next?",
       "options": {
         "save": "Save",
+        "place": "Place the lights",
         "add_hue_bridge": "Add an area of a Hue Bridge",
         "add_hue_zigbee": "Add Hue lamps on ZHA",
         "add_e131": "Add E1.31 (DMX) lights",
@@ -393,6 +394,10 @@
       "title": "Light zone",
       "description": "In this zone: {0}. Nothing changes until you save."
     },
+    "place": {
+      "title": "Place the lights",
+      "description": "Opens a page that shows where the lights are, in a new tab. You can move them there. What you move is saved right away."
+    },
     "change_output": {
       "title": "Change an output"
     },
@@ -457,6 +462,7 @@
     "home_assistant_unavailable": "Home Assistant can not take music data now. Connect the Home Assistant plugin and set up MQTT in Home Assistant first.",
     "home_assistant_in_use": "This zone already sends its music data to Home Assistant.",
     "mqtt_unavailable": "MQTT is not available now. Connect the Home Assistant plugin and set up MQTT in Home Assistant first.",
-    "mqtt_in_use": "This zone already publishes to a topic. Change that output instead."
+    "mqtt_in_use": "This zone already publishes to a topic. Change that output instead.",
+    "zone_not_running": "The zone is not running."
   }
 }

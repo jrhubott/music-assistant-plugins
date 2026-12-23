@@ -17,6 +17,7 @@ from light_controller.engine.audio.stages import Loudness
 from light_controller.engine.color import Color
 from light_controller.engine.effects import Effect
 from light_controller.engine.frames import Frame
+from light_controller.engine.identify import LightsBusyError
 from light_controller.engine.light import Light
 from light_controller.engine.outputs import (
     Driver,
@@ -350,3 +351,104 @@ async def test_music_drivers_get_the_music(with_lights: bool) -> None:
         assert {len(sent) for sent in lights.transport.sent} == {6}
     await zone.stop()
     assert not music.is_ready
+
+
+class Keyed(FakeDriver):
+    """A driver whose lights can be told apart, and that another show may hold."""
+
+    is_taken = False
+
+    def __init__(self, name: str, lights: int = 2) -> None:
+        super().__init__(name, lights)
+        self._lights = tuple(Light(f"{name} {n}", key=f"{name}/{n}") for n in range(lights))
+
+    async def is_free(self) -> bool:
+        return not self.is_taken
+
+
+async def test_moved_lights_are_seen_by_the_effect() -> None:
+    seen: list[tuple[float, float, float]] = []
+
+    class Watcher(Effect):
+        def render(self, state: MusicState, lights: Sequence[Light]) -> Sequence[Color]:
+            seen.append(lights[0].position)
+            return [Color()] * len(lights)
+
+    source = ReplaySource([LoudnessEvent(at * MS, 0.5) for at in range(2000)])
+    zone = _zone(source, [Keyed("a")], Watcher())
+    await zone.start()
+    source.advance_to(0)
+    await until(lambda: seen)
+    zone.place({"a/0": (0.0, 1.0, 0.0), "gone/1": (1.0, 1.0, 1.0)})
+    source.advance_to(100 * MS)
+    await until(lambda: seen[-1] == (0.0, 1.0, 0.0))
+    defaults = [Light("new name", (0.5, 0.5, 0.5), "a/0"), Light("a 1", (0.2, 0.0, 0.0), "a/1")]
+    zone.place({}, defaults)
+    assert zone.lights == tuple(defaults)
+    with pytest.raises(ValueError, match="can not change"):
+        zone.place({}, defaults[::-1])
+    await zone.stop()
+
+
+async def test_flashes_take_nothing_from_another_show() -> None:
+    first, second = Keyed("a"), Keyed("b")
+    zone = _zone(ReplaySource([]), [first, second])
+    second.is_taken = True
+    with pytest.raises(LightsBusyError):
+        await zone.identify({"a/0", "b/1"})
+    assert not first.transport.opened
+    await zone.identify({"a/1"})
+    await until(lambda: b"\x00\x00\x00" in {sent[3:] for sent in first.transport.sent})
+    assert b"\xff\xff\xff" in {sent[3:] for sent in first.transport.sent}
+    # the light next to it stays dim
+    assert max(max(sent[:3]) for sent in first.transport.sent) < 30
+    assert not second.transport.opened
+    await zone.stop()
+    assert (first.transport.opened, first.transport.closed) == (1, 1)
+
+
+async def test_flashes_give_the_lights_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("light_controller.engine.zone._IDENTIFY_LINGER_S", 0.05)
+    monkeypatch.setattr("light_controller.engine.identify.DURATION_US", 50 * MS)
+    driver = Keyed("a")
+    zone = _zone(ReplaySource([]), [driver])
+    await zone.identify({"a/0"})
+    await until(lambda: driver.transport.closed)
+    await zone.identify({"a/0"})
+    assert driver.transport.opened == 2
+    await zone.stop()
+
+
+async def test_flashes_on_top_of_a_show() -> None:
+    source = ReplaySource([LoudnessEvent(at * MS, 0.5) for at in range(4000)])
+    driver = Keyed("a")
+    driver.is_taken = True  # by this zone, so that nobody has to be asked
+    zone = _zone(source, [driver])
+    await zone.start()
+    await until(lambda: driver.is_ready)
+    source.advance_to(10 * MS)
+    await until(lambda: driver.transport.sent)
+    await zone.identify({"a/1"})
+    for at in range(20, 120, 20):
+        source.advance_to(at * MS)
+        await asyncio.sleep(0.01)
+    assert driver.transport.sent[-1][3:] == b"\xff\xff\xff"
+    assert driver.transport.sent[-1][1:3] == b"\x00\x00"
+    source.advance_to(3000 * MS)
+    await until(lambda: driver.transport.sent[-1][4:] == b"\x00\x00")
+    assert driver.transport.opened == 1
+    await zone.stop()
+
+
+async def test_music_waits_until_flashes_gave_the_lights_back() -> None:
+    source = ReplaySource([LoudnessEvent(at * MS, 0.5) for at in range(2000)])
+    driver = Keyed("a")
+    zone = _zone(source, [driver])
+    await zone.identify({"a/0"})
+    await zone.start()
+    source.advance_to(0)
+    await until(lambda: driver.transport.opened == 2)
+    assert driver.transport.closed == 1
+    assert zone.is_active
+    await zone.stop()
+    assert driver.transport.closed == 2

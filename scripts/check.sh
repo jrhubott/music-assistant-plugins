@@ -16,7 +16,7 @@ if command -v pnpm > /dev/null; then
     (cd "$page" && pnpm install --frozen-lockfile --silent && pnpm check > /dev/null)
   done
 else
-  echo "Skipped the pages of House DJ and House Party: pnpm is not installed"
+  echo "Skipped the pages in web/: pnpm is not installed"
 fi
 
 check() {

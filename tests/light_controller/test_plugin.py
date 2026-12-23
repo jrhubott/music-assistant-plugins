@@ -5,14 +5,12 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from aiosendspin.server.audio import AudioFormat
-from hue_entertainment import HueEntertainmentAPI
 from music_assistant_models.enums import FlowStepType
 from music_assistant_models.setup_flow import SetupFlowStep
 from zeroconf import ServiceStateChange
@@ -38,34 +36,6 @@ DOMAIN = "light_controller"
 # the name the server imports the plugin by
 PLUGIN = f"music_assistant.providers.{DOMAIN}"
 FOLDER = Path(__file__).parents[2] / "providers" / DOMAIN
-
-
-@pytest.fixture
-async def bridge(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FakeHueBridge]:
-    fake = FakeHueBridge()
-    await fake.start()
-    monkeypatch.setattr(HueEntertainmentAPI, "base_url", fake.url)
-    yield fake
-    await fake.close()
-
-
-@pytest.fixture
-def streamers(monkeypatch: pytest.MonkeyPatch) -> list[FakeStreamer]:
-    made: list[FakeStreamer] = []
-
-    def make() -> FakeStreamer:
-        made.append(FakeStreamer())
-        return made[-1]
-
-    monkeypatch.setattr("hue_entertainment.session.HueDtlsStreamer", make)
-    return made
-
-
-@pytest.fixture
-def receiver() -> Iterator[Receiver]:
-    node = Receiver()
-    yield node
-    node.close()
 
 
 class Wizard:
@@ -333,6 +303,18 @@ async def test_hue_lamps_on_zha(
         lamps, _ = provider.outputs
         assert lamps.settings.name == "Den"
         assert {lamp.name: lamp.zones for lamp in lamps.settings.lamps} == {"Strip": 3, "Lamp": 1}
+        # the user can place each zone of a lamp, under a key that keeps when the lamp is renamed
+        [(found, own), (truss, _)] = provider.light_groups
+        assert (found, truss) == tuple(provider.outputs)
+        keys = [provider.zone.lights[index].key for index in own]
+        assert set(keys) == {
+            f"{lamps.output_id}/{part}" for part in ("aa:01/0", "aa:01/1", "aa:01/2", "aa:02/0")
+        }
+        provider.move_lights({keys[1]: (0.1, 0.2, 0.3)})
+        await mass.load_provider_config(await mass.config.get_provider_config(wizard.instance_id))
+        provider = await _zone_of(mass, wizard.instance_id)
+        assert provider.zone.lights[own[1]].position == (0.1, 0.2, 0.3)
+        assert provider.zone.lights[own[0]] == provider.zone.default_lights[own[0]]
         await _play(provider)
         await until(lambda: ziggurat.frames and receiver.waiting())
         await mass.config.remove_provider_config(provider.instance_id)

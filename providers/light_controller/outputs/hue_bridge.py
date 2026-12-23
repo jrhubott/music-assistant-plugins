@@ -16,7 +16,7 @@ from music_assistant_models.enums import ConfigEntryType
 from music_assistant.models.setup_flow import StepExpiredError
 
 from ..drivers.hue_bridge import HueBridge, HueBridgeDriver
-from .base import DriverContext, OutputError, OutputKind
+from .base import DriverContext, Output, OutputError, OutputKind
 
 if TYPE_CHECKING:
     from zeroconf.asyncio import AsyncServiceInfo
@@ -49,6 +49,8 @@ class HueBridgeSettings:
     :param area_name: Name of the area.
     :param channels: Its lights as last seen, for when the bridge does not answer.
     :param color_mode: How colors are sent, one of the library's `ColorMode`.
+    :param services: The id of the light behind each channel, which tells them apart for good;
+        empty for an area that was stored without them.
     """
 
     host: str
@@ -59,6 +61,7 @@ class HueBridgeSettings:
     area_name: str = ""
     channels: tuple[Channel, ...] = ()
     color_mode: str = ColorMode.RGB.value
+    services: tuple[str, ...] = ()
 
     @property
     def title(self) -> str:
@@ -68,9 +71,10 @@ class HueBridgeSettings:
     @property
     def area(self) -> EntertainmentArea:
         """Return the area as last seen."""
+        services = self.services or ("",) * len(self.channels)
         channels = [
-            LightChannel(channel_id, "", name, (x, y, z))
-            for channel_id, name, x, y, z in self.channels
+            LightChannel(channel_id, service, name, (x, y, z))
+            for (channel_id, name, x, y, z), service in zip(self.channels, services, strict=True)
         ]
         return EntertainmentArea(self.area_id, self.area_name, channels)
 
@@ -81,7 +85,13 @@ class HueBridgeSettings:
         :param area: An area of the same bridge.
         """
         channels = tuple((c.channel_id, c.name, *c.position) for c in area.channels)
-        return replace(self, area_id=area.id, area_name=area.name, channels=channels)
+        return replace(
+            self,
+            area_id=area.id,
+            area_name=area.name,
+            channels=channels,
+            services=tuple(c.service_id for c in area.channels),
+        )
 
     def is_same_bridge(self, other: HueBridgeSettings) -> bool:
         """
@@ -99,11 +109,13 @@ class HueBridgeKind(OutputKind[HueBridgeSettings]):
 
     name: ClassVar[str] = "hue_bridge"
     default_latency_ms: ClassVar[int] = 20
+    positions_from: ClassVar[str] = "Hue"
 
     def load(self, data: Mapping[str, Any]) -> HueBridgeSettings:
         """Return stored settings."""
         channels = tuple(tuple(channel) for channel in data["channels"])
-        return HueBridgeSettings(**{**data, "channels": channels})
+        services = tuple(data.get("services", ()))
+        return HueBridgeSettings(**{**data, "channels": channels, "services": services})
 
     async def configure(
         self,
@@ -138,24 +150,28 @@ class HueBridgeKind(OutputKind[HueBridgeSettings]):
             return await _choose_area(session, bridge, areas)
 
     async def create_driver(
-        self, settings: Sequence[HueBridgeSettings], context: DriverContext
+        self, outputs: Sequence[Output[HueBridgeSettings]], context: DriverContext
     ) -> HueBridgeDriver:
-        """Return a driver for the area as it is now, or as last seen."""
-        [bridge] = settings
-        area = bridge.area
-        try:
-            async with asyncio.timeout(_ANSWER_TIMEOUT_S):
-                areas = await _fetch_areas(bridge)
-            area = next(found for found in areas if found.id == bridge.area_id and found.channels)
-        except StopIteration:
-            LOGGER.warning("The Hue bridge no longer has the area '%s'", bridge.area_name)
-        except Exception as err:  # noqa: BLE001 - the lights are known from last time
-            LOGGER.warning("The Hue bridge of '%s' does not answer: %s", bridge.area_name, err)
+        """Return a driver for the area as last seen."""
+        [output] = outputs
+        bridge = output.settings
         return HueBridgeDriver(
             HueBridge(bridge.host, bridge.app_key, bridge.client_key),
-            area,
+            bridge.area,
             color_mode=ColorMode(bridge.color_mode),
+            key_prefix=output.key_prefix,
         )
+
+    async def refreshed(
+        self, settings: HueBridgeSettings, context: DriverContext
+    ) -> HueBridgeSettings:
+        """Return the settings with the area as it is now."""
+        async with asyncio.timeout(_ANSWER_TIMEOUT_S):
+            areas = await _fetch_areas(settings)
+        for area in areas:
+            if area.id == settings.area_id and area.channels:
+                return settings.with_area(area)
+        raise LookupError(f"The area '{settings.area_name}' is gone")
 
     def rediscovered(
         self, settings: HueBridgeSettings, service: AsyncServiceInfo
