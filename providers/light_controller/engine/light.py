@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+
+# A place in the room (x, y, z), each -1.0 to 1.0.
+type Position = tuple[float, float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,13 +17,29 @@ class Light:
     :param name: Display name.
     :param position: Place in the room (x, y, z), each -1.0 to 1.0: left to right, back to
         front, floor to ceiling.
+    :param key: Tells the light apart from all others of its zone, also after it was renamed or
+        others came and went. Empty while that is not known.
     """
 
     name: str
-    position: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    position: Position = (0.0, 0.0, 0.0)
+    key: str = ""
 
 
-def row_positions(count: int) -> list[tuple[float, float, float]]:
+def place_lights(lights: Iterable[Light], moved: Mapping[str, Position]) -> tuple[Light, ...]:
+    """
+    Return lights with those that the user moved in their new place.
+
+    :param lights: The lights in the place their output gives them.
+    :param moved: The places the user chose, by the key of the light.
+    """
+    return tuple(
+        replace(light, position=moved[light.key]) if light.key and light.key in moved else light
+        for light in lights
+    )
+
+
+def row_positions(count: int) -> list[Position]:
     """
     Return places on an evenly spaced row from left to right, for lights without known ones.
 

@@ -70,7 +70,10 @@ async def test_frames_reach_the_channels(
     bridge: FakeHueBridge, streamers: list[FakeStreamer]
 ) -> None:
     driver = _driver()
-    assert list(driver.lights) == [Light("Left", (-1.0, 0.5, 0.0)), Light("Right", (1.0, 0.5, 0.2))]
+    assert list(driver.lights) == [
+        Light("Left", (-1.0, 0.5, 0.0), f"{AREA_ID}/a/0"),
+        Light("Right", (1.0, 0.5, 0.2), f"{AREA_ID}/b/0"),
+    ]
     await driver.start()
     await driver.start()
     assert bridge.active == {AREA_ID}

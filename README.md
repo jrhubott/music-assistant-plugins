@@ -24,9 +24,10 @@ Each plugin is a folder in `providers/`, named after its domain, with its tests 
 same name in `tests/`. Servers install only the plugin's own folder, so it holds a copy of the
 license.
 
-The pages of House DJ and House Party are built from `web/` with Node.js and pnpm. The result is
-committed in the plugin, so installing it needs neither; see the READMEs of
-[House DJ](web/house_dj/README.md) and [House Party](web/house_party/README.md).
+The pages of House DJ, House Party and Light Controller are built from `web/` with Node.js and pnpm.
+The result is committed in the plugin, so installing it needs neither; see the READMEs of
+[House DJ](web/house_dj/README.md), [House Party](web/house_party/README.md) and
+[Light Controller](web/light_controller/README.md).
 
 `.venv` holds the stable server and `.venv-dev` the development one. Their versions are the
 `server-stable` and `server-dev` groups in `pyproject.toml`; after raising one, copy the

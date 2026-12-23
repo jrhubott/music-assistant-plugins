@@ -15,7 +15,7 @@ from music_assistant.models.setup_flow import StepExpiredError
 
 from ..adapters.zha import ZhaLamp, ZhaNetwork, ZhaUnavailableError
 from ..drivers.hue_zigbee import HueLamp, HueZigbeeDriver
-from .base import DriverContext, OutputError, OutputKind
+from .base import DriverContext, Output, OutputError, OutputKind
 
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
@@ -109,11 +109,17 @@ class HueZigbeeKind(OutputKind[HueZigbeeSettings]):
                 )
 
     async def create_driver(
-        self, settings: Sequence[HueZigbeeSettings], context: DriverContext
+        self, outputs: Sequence[Output[HueZigbeeSettings]], context: DriverContext
     ) -> HueZigbeeDriver:
         """Return a driver, which looks the network up when it starts."""
-        [stream] = settings
-        return HueZigbeeDriver(stream.name, stream.lamps, ZhaNetwork(context.mass).find)
+        [output] = outputs
+        stream = output.settings
+        return HueZigbeeDriver(
+            stream.name,
+            stream.lamps,
+            ZhaNetwork(context.mass).find,
+            key_prefix=output.key_prefix,
+        )
 
 
 def _entries(name: str, lamps: Sequence[ZhaLamp], chosen: set[str]) -> list[ConfigEntry]:

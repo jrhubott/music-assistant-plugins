@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: [house_dj, house_party]
+        domain: [house_dj, house_party, light_controller]
     env:
       DOMAIN: ${{ matrix.domain }}
     defaults:

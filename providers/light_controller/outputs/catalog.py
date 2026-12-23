@@ -63,7 +63,7 @@ class DriverPlan:
 
         :param context: The zone it is for.
         """
-        return await self.kind.create_driver([output.settings for output in self.outputs], context)
+        return await self.kind.create_driver(self.outputs, context)
 
 
 def driver_plans(outputs: Iterable[Output[Any]]) -> list[DriverPlan]:

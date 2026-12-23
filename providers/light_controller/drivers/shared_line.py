@@ -43,6 +43,11 @@ class SharedLine:
             line = cls._lines[device] = cls()
         return line
 
+    @property
+    def is_free(self) -> bool:
+        """Return whether nothing streams or waits for its turn."""
+        return self._holder is None and not self._displaced
+
     async def take(self, user: LineUser) -> bool:
         """
         Take the line over, and wait until the streams before are really gone.

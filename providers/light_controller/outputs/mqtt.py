@@ -12,7 +12,7 @@ from music_assistant_models.enums import ConfigEntryType
 
 from ..adapters.mqtt import HassMqtt
 from ..drivers.mqtt_info import MqttInfoDriver
-from .base import DriverContext, OutputError, OutputKind
+from .base import DriverContext, Output, OutputError, OutputKind
 from .forms import FieldError
 
 if TYPE_CHECKING:
@@ -80,10 +80,10 @@ class MqttKind(OutputKind[MqttSettings]):
                 return MqttSettings(topic)
 
     async def create_driver(
-        self, settings: Sequence[MqttSettings], context: DriverContext
+        self, outputs: Sequence[Output[MqttSettings]], context: DriverContext
     ) -> MqttInfoDriver:
         """Return a driver."""
-        [mqtt] = settings
+        [mqtt] = [output.settings for output in outputs]
         return MqttInfoDriver(context.zone_name, mqtt.topic, HassMqtt(context.mass).publish)
 
     def leaves_behind(self, before: MqttSettings, after: MqttSettings) -> bool:

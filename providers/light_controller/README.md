@@ -28,6 +28,36 @@ another zone.
 The settings of an instance choose the light show, the brightness and the delay of each output.
 They apply while the music plays.
 
+## Light positions
+
+Shows such as Chase and Shockwave depend on where the lights are. To see the
+lights of a zone in one picture, across its outputs, and to move them, choose **Reconfigure** for the
+zone in the settings of Music Assistant, then **Place the lights**. It opens in a new tab and needs a
+user who may change settings.
+
+- Drag lights on the view from above, and in the height view to raise or lower them. The 3D view only
+  shows the room. Numbers and the arrow keys do the same, and everything can be undone.
+- Select several lights to move them together, or to put them on a line, in a circle or along the
+  walls. Long rows can be selected by number.
+- **Flash** makes the real lights blink. During a show it blinks on top of it. Without music it takes
+  only the outputs of those lights for a few seconds, and never from another zone or a Hue app that
+  streams to them.
+- **Preview** shows what a light show makes of the layout, without music and without the lights.
+- **Export** gives the positions as text to copy and keep, and **Import** puts them back from that text
+  or from a file with it. It also finds the lights in a zone that was set up again. Music Assistant
+  does not let the page of a plugin download files, so the text has to be copied.
+- Everything is saved as you go. **Done** closes the page.
+
+| Lights | Until you move them | Reset |
+|---|---|---|
+| Hue Bridge | Where the Hue app has them, also after you change that. This is read when the zone starts, when music starts and when the page opens. | Reads the bridge again. If it does not answer, nothing changes. |
+| Hue lamps on ZHA, E1.31 | On an even row | Back to that row |
+
+Only the lights you moved are stored. They keep their place when a light gets another name, when the
+Hue area or a row changes, and after an update of the plugin. Lights that are away keep it too, for
+when they return. When lights were added to or taken from a Hue area, the page offers to reload the
+zone.
+
 ## Design
 
 ```text
@@ -46,6 +76,12 @@ DATA    MusicState -> MusicDriver[]
 - `outputs/` connects the drivers to the setup screens. An `OutputKind` asks for the
   settings of its protocol, stores them and makes the driver; `setup_flow.py` and `provider.py` only
   know that interface.
+- `positions.py` reads and writes the places the user gave to lights, apart from the outputs. The
+  `Zone` puts them over those of the drivers, so a driver only gives each `Light` a key that lasts.
+- `web.py` answers the page of the light positions, which is built from
+  [`web/light_controller/`](https://github.com/jrhubott/music-assistant-plugins/tree/main/web/light_controller).
+  The page never gets the settings of an output. `engine/preview.py` runs the real effects on made-up
+  music for it, and `engine/identify.py` makes lights flash.
 - `options.py` holds the settings that can change while music plays, `strings.json` all texts.
 - Packages the server ships, such as NumPy, are used at the server's version. This project never
   pins or installs its own.

@@ -9,11 +9,12 @@ from __future__ import annotations
 import struct
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final
+from typing import ClassVar, Final
 from uuid import UUID
+from weakref import WeakSet
 
 from ..engine.color import BLACK, Color
-from ..engine.light import Light
+from ..engine.light import Light, Position
 from ..engine.outputs import DriverCapabilities, OutputDriver
 from ..engine.outputs.encoders import ByteEncoder, RgbEncoder
 from .udp import UdpTransport
@@ -55,6 +56,7 @@ class Fixture:
     :param fixed: Values, 0 to 255, for other channels of the fixture by number, such as a master
         dimmer or a shutter that must be open.
     :param position: Place in the room, as for `Light`.
+    :param key: What tells it apart, as for `Light`.
     """
 
     name: str
@@ -63,7 +65,8 @@ class Fixture:
     encoder: ByteEncoder = field(default_factory=RgbEncoder)
     first_channel: int = 1
     fixed: Mapping[int, int] = field(default_factory=dict)
-    position: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    position: Position = (0.0, 0.0, 0.0)
+    key: str = ""
 
     def __post_init__(self) -> None:
         """Check that the fixture fits in its universe and does not contradict itself."""
@@ -195,6 +198,8 @@ class E131Stream:
 class E131Driver(OutputDriver):
     """Sends fixtures their colors, one packet per universe and frame."""
 
+    _all: ClassVar[WeakSet[E131Driver]] = WeakSet()
+
     def __init__(  # noqa: PLR0913 - what the protocol lets a sender choose
         self,
         name: str,
@@ -232,7 +237,11 @@ class E131Driver(OutputDriver):
         )
         self._name = name
         self._fixtures = tuple(fixtures)
-        self._lights = tuple(Light(fixture.name, fixture.position) for fixture in fixtures)
+        self._lights = tuple(
+            Light(fixture.name, fixture.position, fixture.key) for fixture in fixtures
+        )
+        self._targets = {(host, fixture.universe) for fixture in fixtures}
+        self._all.add(self)
 
     @staticmethod
     def check(fixtures: Sequence[Fixture], *, priority: int) -> None:
@@ -263,6 +272,14 @@ class E131Driver(OutputDriver):
     def is_ready(self) -> bool:
         """Return whether the stream is open."""
         return self._stream.is_open
+
+    async def is_free(self) -> bool:
+        """Return whether no other zone sends these universes now."""
+        return not any(
+            other.is_ready and self._targets & other._targets  # noqa: SLF001
+            for other in self._all
+            if other is not self
+        )
 
     async def start(self) -> None:
         """Look the device up and start sending."""

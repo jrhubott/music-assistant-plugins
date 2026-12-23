@@ -39,6 +39,7 @@ class PartyEffect(Effect):
         self._spectrum = SmoothSpectrum()
         self._limiters: list[FlashLimiter] = []
         self._scene: Scene | None = None
+        self._lights: Sequence[Light] = ()
         self._rendered_us: int | None = None
         self._schedule: int | None = None
 
@@ -47,6 +48,9 @@ class PartyEffect(Effect):
         if not lights:
             return []
         scene = self._scene or self._enter(lights)
+        if lights is not self._lights:
+            scene.room = Room(lights)
+            self._lights = lights
         scene.now_us = state.timestamp_us
         if self._schedule not in (None, state.beat.schedule):
             self._colors.on_schedule_dropped()
@@ -82,6 +86,7 @@ class PartyEffect(Effect):
     def _enter(self, lights: Sequence[Light]) -> Scene:
         """Get to know the lights."""
         self._scene = Scene(Room(lights), self._settings, self._spark_rng)
+        self._lights = lights
         self._limiters.extend(FlashLimiter() for _ in lights)
         return self._scene
 

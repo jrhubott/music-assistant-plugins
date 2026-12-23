@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
@@ -145,15 +145,21 @@ class E131Kind(OutputKind[E131Settings]):
         return output.settings.host, output.settings.priority
 
     async def create_driver(
-        self, settings: Sequence[E131Settings], context: DriverContext
+        self, outputs: Sequence[Output[E131Settings]], context: DriverContext
     ) -> E131Driver:
         """Return a driver for all fixtures on one receiver."""
+        first = outputs[0].settings
         return E131Driver(
-            ", ".join(row.name for row in settings),
-            [fixture for row in settings for fixture in row.fixtures()],
+            ", ".join(output.settings.name for output in outputs),
+            [
+                # by number, so that a longer or shorter row keeps the places of its lights
+                replace(fixture, key=f"{output.key_prefix}{number}")
+                for output in outputs
+                for number, fixture in enumerate(output.settings.fixtures(), 1)
+            ],
             source_id=context.zone_id,
-            host=settings[0].host or None,
-            priority=settings[0].priority,
+            host=first.host or None,
+            priority=first.priority,
         )
 
 

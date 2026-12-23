@@ -73,6 +73,15 @@ Paths are relative to `providers/light_controller/`, and those of tests to the r
 - Prefer small interfaces and composition. A zone must never check which protocol a driver speaks.
 - The places in `SIGNALS` are public: consoles are programmed for them. Never move or remove one; add
   new ones at the end, and to the table in the README.
+- Give every light a `Light.key` that starts with the `key_prefix` of its output and lasts when others
+  come and go: the places the user chose are stored under it. Never change how a key is made.
+- An effect gets another list of lights when the user moves them. Take the new places from it, but
+  never start the show again.
+- The setup flow opens the page. Do not declare it in the manifest: the app would list it in its main
+  menu. A link of an action in the settings can not open it, because the app refuses those of
+  community plugins to its own address.
+- The page in `web/` is built from `web/light_controller/`. After a change there, run `pnpm check` and
+  `pnpm build` in that folder and commit the result. Never send it the settings of an output.
 - Every driver must pass the shared checks in `tests/light_controller/driver_contract.py`,
   and be tested against a simulated device.
 - Tests never contact real lights. ZHA's network settings hold the network key: never log them.

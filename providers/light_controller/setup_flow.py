@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import uuid4
 
 from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
 from music_assistant_models.enums import ConfigEntryType
 
 from music_assistant.constants import CONF_PROVIDERS
+from music_assistant.controllers.webserver.helpers.auth_middleware import has_scope
 from music_assistant.models.setup_flow import SetupFlowError
 
 from .outputs import (
@@ -22,13 +23,17 @@ from .outputs import (
     load_outputs,
 )
 from .provider import CONF_OUTPUTS, CONF_ZONE_NAME
+from .web import PAGE_SCOPE
 
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
     from music_assistant.models.setup_flow import SetupSession
 
+    from .provider import LightControllerProvider
+
 _ACTION: Final[str] = "action"
 _SAVE: Final[str] = "save"
+_PLACE: Final[str] = "place"
 _CHANGE: Final[str] = "change"
 _REMOVE: Final[str] = "remove"
 _ADD: Final[str] = "add_"
@@ -56,6 +61,9 @@ async def run_setup(session: SetupSession) -> None:
                         DriverContext.of(session.mass, session.context.instance_id, name),
                     )
                 return
+            if action == _PLACE:
+                await _place_lights(session)
+                continue
             outputs = await _edit(session, name, action, outputs)
         except SetupFlowError as err:
             errors = {"base": err}
@@ -77,6 +85,7 @@ async def _ask_menu(
     if outputs:
         actions = [
             ConfigValueOption(_SAVE),
+            *([ConfigValueOption(_PLACE)] if _find_zone(session) else []),
             *actions,
             ConfigValueOption(_CHANGE),
             ConfigValueOption(_REMOVE),
@@ -97,6 +106,25 @@ async def _ask_menu(
         translation_params=[", ".join(output.settings.title for output in outputs)],
     )
     return str(values[CONF_ZONE_NAME]).strip(), str(values[_ACTION])
+
+
+def _find_zone(session: SetupSession) -> LightControllerProvider | None:
+    """Return the running zone, if it has lights that the user may place."""
+    user, instance_id = session.context.user, session.context.instance_id
+    if user is None or instance_id is None or not has_scope(user, PAGE_SCOPE):
+        return None
+    zone = cast("LightControllerProvider | None", session.mass.get_provider(instance_id))
+    return zone if zone is not None and zone.light_groups else None
+
+
+async def _place_lights(session: SetupSession) -> None:
+    """Offer the page where the user places the lights, until it is open."""
+    zone, user = _find_zone(session), session.context.user
+    if zone is None or user is None:
+        raise OutputError("zone_not_running")
+    await session.external_until(
+        zone.wait_for_page(), zone.create_page_address(user), step_id="place"
+    )
 
 
 async def _edit(

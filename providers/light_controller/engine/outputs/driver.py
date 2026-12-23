@@ -70,6 +70,16 @@ class Driver(ABC):
     def is_ready(self) -> bool:
         """Return whether frames reach the lights now."""
 
+    async def is_free(self) -> bool:
+        """
+        Return whether starting now takes the lights away from no other show.
+
+        Only asked while the driver is closed.
+
+        :raises Exception: When that can not be found out.
+        """
+        return True
+
     @abstractmethod
     async def start(self) -> None:
         """

@@ -20,7 +20,8 @@ class Effect(ABC):
         Return one color per light, in the order of the lights.
 
         :param state: The music at the moment to show.
-        :param lights: The lights of the zone, the same ones in every call.
+        :param lights: The lights of the zone, the same ones in every call. Another sequence means
+            that they were moved: the show goes on, in the new layout.
         """
 
     def report(self, show: ShowReport) -> ShowReport:

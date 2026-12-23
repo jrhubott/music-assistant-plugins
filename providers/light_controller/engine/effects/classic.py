@@ -131,6 +131,10 @@ class _BandHits:
         self._fast = [0.0] * room.count
         self._baseline = [0.0] * room.count
 
+    def move_to(self, room: Room) -> None:
+        """Go on with the same lights in another layout."""
+        self._room = room
+
     def levels(self, bands: Sequence[float]) -> list[float]:
         """Return the brightness of each light; the bands count once per call."""
         count = self._room.count
@@ -215,6 +219,7 @@ class ClassicEffect(Effect):
         self._onsets = _OnsetBoost()
         self._schedule: int | None = None
         self._room: Room | None = None
+        self._lights: Sequence[Light] = ()
         self._bands: _BandHits | None = None
 
     def render(self, state: MusicState, lights: Sequence[Light]) -> Sequence[Color]:
@@ -224,6 +229,10 @@ class ClassicEffect(Effect):
         if self._room is None or self._bands is None:
             self._room = Room(lights)
             self._bands = _BandHits(self._room, self._motion)
+        elif lights is not self._lights:
+            self._room = Room(lights)
+            self._bands.move_to(self._room)
+        self._lights = lights
         if self._schedule not in (None, state.beat.schedule):
             self._colors.on_schedule_dropped()
             self._on_schedule_dropped()
