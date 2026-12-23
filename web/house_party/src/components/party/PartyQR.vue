@@ -3,6 +3,14 @@
     <div v-if="loading" class="qr-loading">
       <Spinner class="size-12" />
     </div>
+    <!-- The party code is in the tile of the leaderboard, see PartyLeaderboard -->
+    <template v-else-if="qrCodeUrl && wifiOnly">
+      <PartyCornerCode
+        v-if="wifi"
+        :value="wifi.qr_data"
+        :label="$t('party.wifi_label')"
+      />
+    </template>
     <div v-else-if="qrCodeUrl" ref="codes" class="qr-codes">
       <!-- A phone can't scan its own screen, so the Wi-Fi code is left out there -->
       <PartyWifiQR
@@ -67,6 +75,7 @@
 
 <script setup lang="ts">
 import InvitationShareActions from "@/components/InvitationShareActions.vue";
+import PartyCornerCode from "@/components/party/PartyCornerCode.vue";
 import PartyQRSymbol from "@/components/party/PartyQRSymbol.vue";
 import PartyWifiQR from "@/components/party/PartyWifiQR.vue";
 import { Spinner } from "@/components/ui/spinner";
@@ -89,13 +98,19 @@ import {
 const props = withDefaults(
   defineProps<{
     qrDark?: string;
+    // small, for a corner of the TV in karaoke mode
+    wifiOnly?: boolean;
   }>(),
   {
     qrDark: "#FFFFFF",
   },
 );
 
-const emit = defineEmits<{ available: [value: boolean] }>();
+const emit = defineEmits<{
+  available: [value: boolean];
+  // empty without guest access
+  "join-url": [url: string];
+}>();
 
 const { config: partyConfig } = usePartyConfig();
 
@@ -225,6 +240,7 @@ async function fitCodes() {
 }
 
 watch([codes, wifi, qrText, showCopyLink], fitCodes, { flush: "post" });
+watch(qrCodeUrl, (url) => emit("join-url", url));
 
 // The join code must still show when the Wi-Fi details can't be read.
 async function fetchWifi(): Promise<PartyWifi | null> {
@@ -280,6 +296,23 @@ async function generateQRCode() {
   align-items: center;
   gap: 1vh;
   max-width: 100%;
+}
+
+/* On a TV the join code stands at the bottom and the Wi-Fi code at the top */
+@media (min-width: 1025px), (min-width: 769px) and (orientation: landscape) {
+  .qr-container {
+    justify-content: flex-start;
+  }
+
+  .qr-codes {
+    min-height: 100%;
+    /* or fitCodes can't see that the codes are too large */
+    flex-shrink: 0;
+  }
+
+  .qr-display {
+    margin-top: auto;
+  }
 }
 
 .qr-display {

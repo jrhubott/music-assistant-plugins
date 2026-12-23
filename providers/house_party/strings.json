@@ -54,7 +54,7 @@
     },
     "karaoke_mode": {
       "label": "Karaoke Mode",
-      "description": "When enabled, lyrics are displayed prominently in the center of the screen with the track list minimized to current and next song at the bottom."
+      "description": "When enabled, lyrics are displayed prominently in the center of the screen with the track list minimized to current and next song at the bottom. The party QR code takes turns with the Top DJs in one corner."
     },
     "highlight_ahead": {
       "label": "Highlight Lyrics Ahead of Time",
@@ -70,7 +70,7 @@
     },
     "anti_burn_in": {
       "label": "Enable Anti Burn-in",
-      "description": "Swap the QR code and track list sides to prevent burn-in on OLED or plasma displays. Sides swap at the first song change after 10 minutes, never during a song."
+      "description": "Prevent burn-in on OLED or plasma displays. The sides of the screen swap at the first song change after 10 minutes, never during a song, and every 10 minutes while nothing plays. Everything also shifts by a few pixels every minute."
     },
     "enable_rate_limiting": {
       "label": "Enable Rate Limiting",

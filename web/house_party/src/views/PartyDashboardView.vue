@@ -1,7 +1,13 @@
 <template>
   <div
-    :class="['party-view', { 'party-view--tips': showTipBar }]"
-    :style="gradientBackgroundStyle"
+    :class="[
+      'party-view',
+      { 'party-view--tips': showTipBar, 'party-view--shifted': antiBurnIn },
+    ]"
+    :style="[
+      gradientBackgroundStyle,
+      { '--shift-x': `${shift.x}px`, '--shift-y': `${shift.y}px` },
+    ]"
   >
     <!-- Blurred album art background: separate element so the browser can cache the texture -->
     <div
@@ -98,22 +104,22 @@
           </Button>
         </div>
       </div>
-      <!-- Karaoke Mode: QR codes left, lyrics center, track stack bottom, leaderboard right -->
+      <!-- Karaoke Mode: lyrics above, then in a row the Wi-Fi code, the track stack
+           and the tile that the leaderboard shares with the party code -->
       <template v-if="karaokeMode">
         <div v-show="qrAvailable" class="karaoke-qr">
-          <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
+          <PartyQR
+            wifi-only
+            @available="qrAvailable = $event"
+            @join-url="joinUrl = $event"
+          />
         </div>
 
         <div
-          class="karaoke-lyrics"
-          :style="{
-            '--karaoke-pad-left': karaokePad(
-              swapped ? hasLeaderboard : qrAvailable,
-            ),
-            '--karaoke-pad-right': karaokePad(
-              swapped ? qrAvailable : hasLeaderboard,
-            ),
-          }"
+          :class="[
+            'karaoke-lyrics',
+            { 'karaoke-lyrics--reactions': partyConfig?.enable_reactions },
+          ]"
         >
           <LyricsViewer
             :media-item="store.curQueueItem?.media_item"
@@ -261,6 +267,8 @@
       :request-badge-color="requestBadgeColor"
       :boost-badge-color="boostBadgeColor"
       :swapped="swapped"
+      :karaoke="karaokeMode"
+      :join-url="tileJoinUrl"
       @leaderboard-space="leaderboardSpace = $event"
     />
   </div>
@@ -276,6 +284,7 @@ import PartyTrackCard from "@/components/party/PartyTrackCard.vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLyricsElapsedTime } from "@/composables/lyrics/useLyricsElapsedTime";
+import { useAntiBurnIn } from "@/composables/party/useAntiBurnIn";
 import { usePartyConfig } from "@/composables/usePartyConfig";
 import { useReloadOnUpdate } from "@/composables/useReloadOnUpdate";
 import { partyTips } from "@/helpers/party_tips";
@@ -303,6 +312,7 @@ import {
   WifiIcon,
   WifiOff,
 } from "@lucide/vue";
+import { useMediaQuery } from "@vueuse/core";
 import Color from "color";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { isDark } from "@/composables/useTheme";
@@ -338,11 +348,14 @@ const refreshPartyPlayer = async () => {
 
 const qrAvailable = ref(true); // Optimistic default; PartyQR emits false if guest access disabled
 const displayLyrics = computed(() => karaokeMode.value); // Lyrics shown whenever karaoke mode is on
+const joinUrl = ref("");
+// A phone can't scan its own screen
+const isPhone = useMediaQuery("(max-width: 768px)");
+const tileJoinUrl = computed(() =>
+  karaokeMode.value && qrAvailable.value && !isPhone.value ? joinUrl.value : "",
+);
 const leaderboardSpace = ref(0); // px the corner leaderboard takes from the bottom
 const hasLeaderboard = computed(() => leaderboardSpace.value > 0);
-// Keeps the lyrics clear of what stands beside them
-const karaokePad = (occupied: boolean) =>
-  occupied ? "20vw" : "clamp(1rem, 2vw, 2rem)";
 const karaokeMode = ref(false); // Whether karaoke mode layout is active
 const highlightAhead = ref(true); // Whether lyric highlight finishes at LRC time
 const wordHighlight = computed(() => partyConfig.value?.word_highlight ?? true);
@@ -353,9 +366,7 @@ const lyricsOffset = computed(() => {
   const delayMs = partyConfig.value?.lyrics_delay ?? 0;
   return delayMs ? -delayMs / MS_PER_SECOND : 0;
 });
-const antiBurnIn = ref(false); // Swap QR/track sides between songs
-const swapped = ref(false); // Current swap state for anti burn-in
-let lastBurnInSwap = 0;
+const antiBurnIn = ref(false);
 const accessError = ref("");
 // Badge colors (hex values from config)
 const requestBadgeColor = ref("");
@@ -436,6 +447,11 @@ onBeforeUnmount(() => {
 // the queue too.
 const isPlaying = computed(
   () => store.activePlayerQueue?.state === PlaybackState.PLAYING,
+);
+const { swapped, shift } = useAntiBurnIn(
+  antiBurnIn,
+  isPlaying,
+  computed(() => store.curQueueItem?.queue_item_id),
 );
 
 // Queue items state
@@ -703,28 +719,10 @@ const handleVisibilityChange = () => {
 };
 
 // Lifecycle and event subscriptions
-const BURN_IN_MIN_SWAP_MS = 10 * 60 * 1000; // 10 minutes
-
 // onMounted subscribes after its awaits, where the component is no longer the
 // active instance and onBeforeUnmount would be a no-op, so the subscriptions
 // are collected here for the unmount hook registered at setup level.
 const unsubscribers: Array<() => void> = [];
-
-watch(antiBurnIn, () => {
-  swapped.value = false;
-  lastBurnInSwap = Date.now();
-});
-
-// Moving the layout mid-song would pull the lyrics away from whoever is singing.
-watch(
-  () => store.curQueueItem?.queue_item_id,
-  (queueItemId) => {
-    if (!antiBurnIn.value || !queueItemId) return;
-    if (Date.now() - lastBurnInSwap < BURN_IN_MIN_SWAP_MS) return;
-    swapped.value = !swapped.value;
-    lastBurnInSwap = Date.now();
-  },
-);
 
 onMounted(async () => {
   // Registered before the first await, so that leaving the view while one is
@@ -866,6 +864,8 @@ watch(
   --party-edge: 4px;
   --party-leaderboard-width: clamp(11rem, 19vw, 24rem);
   --party-top-bar: 3.5rem;
+  /* in karaoke mode, with one on either side of the track stack */
+  --party-code-size: min(25.6vh, 14.4vw);
   width: 100%;
   height: 100vh;
   overflow: hidden;
@@ -881,6 +881,15 @@ watch(
   .party-view {
     height: 100dvh;
   }
+}
+
+/* Everything but the blurred background wanders a little, see useAntiBurnIn */
+.party-view--shifted {
+  --party-edge: calc(4px + 0.7vh);
+}
+
+.party-view--shifted > *:not(.background-image) {
+  transform: translate(var(--shift-x), var(--shift-y));
 }
 
 .background-image {
@@ -931,6 +940,8 @@ watch(
 
 .qr-section {
   flex: 0 0 28vw;
+  /* or a single code grows into the center, where the reactions float */
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1067,17 +1078,15 @@ watch(
 
 .karaoke-qr {
   position: absolute;
-  top: var(--party-top-bar);
-  bottom: var(--party-bottom-reserve, 2vw);
-  left: 0;
+  /* level with the party code in the other corner, inside its tile */
+  bottom: calc(var(--party-edge) + var(--party-tip-bar, 0px) + 1.2vh);
+  left: calc(var(--party-edge) + 1.6vh);
   z-index: 6;
-  /* as wide as the space beside the track stack */
-  width: 20vw;
 }
 
 .party-content--swapped .karaoke-qr {
   left: auto;
-  right: 0;
+  right: calc(var(--party-edge) + 1.6vh);
 }
 
 .karaoke-lyrics {
@@ -1092,8 +1101,12 @@ watch(
   position: relative;
   z-index: 2;
   box-sizing: border-box;
-  padding-left: var(--karaoke-pad-left);
-  padding-right: var(--karaoke-pad-right);
+  padding: 0 var(--karaoke-pad, clamp(1rem, 2vw, 2rem));
+}
+
+/* the reactions rise along both edges */
+.karaoke-lyrics--reactions {
+  --karaoke-pad: 13vw;
 }
 
 .karaoke-lyrics :deep(.synced-content) {
@@ -1107,9 +1120,16 @@ watch(
 .karaoke-track-stack {
   flex: 0 0 auto;
   width: 100%;
-  max-width: 60vw;
+  /* leaves room for a QR code on either side */
+  max-width: 54vw;
+  /* as high as what stands in the corners, so the lyrics end above it */
+  min-height: max(
+    var(--party-code-size) + 5vh,
+    var(--party-leaderboard-space, 0px) - var(--party-bottom-reserve, 2vw)
+  );
   display: flex;
   justify-content: center;
+  align-items: flex-end;
   padding-bottom: calc(1rem + var(--party-edge));
 }
 
@@ -1280,6 +1300,24 @@ watch(
   }
 }
 
+/* too narrow for a code beside the track stack, so they go below it */
+@media (min-width: 769px) and (max-width: 1024px) and (orientation: portrait) {
+  .party-view {
+    --party-code-size: 24vw;
+  }
+
+  .party-view .party-content--karaoke {
+    padding-bottom: max(
+      var(--party-leaderboard-space),
+      var(--party-bottom-reserve, 1rem) + var(--party-code-size) + 4vh
+    );
+  }
+
+  .karaoke-track-stack {
+    min-height: 0;
+  }
+}
+
 @media (max-width: 768px) {
   .karaoke-qr {
     display: none;
@@ -1287,8 +1325,11 @@ watch(
 
   .karaoke-lyrics {
     max-width: 100%;
-    padding-left: 0;
-    padding-right: 0;
+    padding: 0;
+  }
+
+  .karaoke-track-stack {
+    min-height: 0;
   }
 
   .karaoke-lyrics :deep(.synced-content) {

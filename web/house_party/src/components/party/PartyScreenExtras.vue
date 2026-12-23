@@ -1,6 +1,6 @@
 <template>
   <div class="pointer-events-none absolute inset-0 z-20">
-    <PartyReactionLayer ref="reactionLayer" :swapped="swapped" />
+    <PartyReactionLayer ref="reactionLayer" :beside-lyrics="karaoke" />
     <PartyRequestBanner
       ref="requestBanner"
       :request-badge-color="requestBadgeColor"
@@ -8,8 +8,10 @@
     />
     <PartyHostMessage ref="hostMessage" />
     <PartyLeaderboard
-      v-if="config?.show_leaderboard"
-      :leaderboard="leaderboard"
+      v-if="config?.show_leaderboard || joinUrl"
+      :leaderboard="config?.show_leaderboard ? leaderboard : []"
+      :titled="!!config?.show_leaderboard"
+      :join-url="joinUrl"
       :light-text="lightText"
       :swapped="swapped"
       @space="emit('leaderboard-space', $event)"
@@ -32,6 +34,9 @@ const props = defineProps<{
   requestBadgeColor: string;
   boostBadgeColor: string;
   swapped: boolean;
+  karaoke: boolean;
+  // set when the party code goes in the tile of the leaderboard
+  joinUrl: string;
 }>();
 
 const emit = defineEmits<{
