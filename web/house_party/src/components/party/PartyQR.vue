@@ -3,20 +3,16 @@
     <div v-if="loading" class="qr-loading">
       <Spinner class="size-12" />
     </div>
-    <div
-      v-else-if="qrCodeUrl"
-      class="flex flex-wrap items-start justify-center"
-    >
+    <div v-else-if="qrCodeUrl" ref="codes" class="qr-codes">
       <!-- A phone can't scan its own screen, so the Wi-Fi code is left out there -->
       <PartyWifiQR
-        v-if="wifi && showWifi"
+        v-if="wifi"
         class="max-md:hidden"
         :wifi="wifi"
         :size="qrSize"
         :color="qrDark"
       />
       <div
-        v-show="showJoinCode"
         class="qr-display"
         :style="{
           '--qr-size': qrSize + 'px',
@@ -41,11 +37,7 @@
             </div>
           </Transition>
         </component>
-        <p
-          v-if="qrText"
-          :style="{ width: qrSize + 'px', textAlign: 'center' }"
-          class="qr-text"
-        >
+        <p v-if="qrText" class="qr-text">
           {{ qrText }}
         </p>
         <InvitationShareActions
@@ -84,17 +76,22 @@ import { EventType, type PartyWifi } from "@/plugins/api/interfaces";
 import { $t } from "@/plugins/i18n";
 import { store } from "@/plugins/store";
 import { AlertCircle, Check } from "@lucide/vue";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 
 const props = withDefaults(
   defineProps<{
     qrDark?: string;
-    // Show the Wi-Fi and join codes in turn, where there is no room for both
-    alternate?: boolean;
   }>(),
   {
     qrDark: "#FFFFFF",
-    alternate: false,
   },
 );
 
@@ -126,19 +123,12 @@ const shareDescription = computed(
 );
 
 const qrContainer = ref<HTMLElement | null>(null);
+const codes = useTemplateRef<HTMLElement>("codes");
 const shareActions = ref<InstanceType<typeof InvitationShareActions> | null>(
   null,
 );
 const qrCodeUrl = ref<string>("");
 const wifi = ref<PartyWifi | null>(null);
-// Long enough to get a phone out and scan before the other code takes over.
-const ALTERNATE_INTERVAL_MS = 15000;
-const wifiTurn = ref(false);
-const showWifi = computed(() => !props.alternate || wifiTurn.value);
-const showJoinCode = computed(
-  () => !wifi.value || !props.alternate || !wifiTurn.value,
-);
-let alternateTimer: ReturnType<typeof setInterval> | undefined;
 const guestAccessEnabled = ref<boolean>(false);
 const loading = ref(true);
 const qrSize = ref(320);
@@ -166,19 +156,11 @@ function handleCopyResult(success: boolean) {
 }
 
 onMounted(async () => {
-  if (props.alternate) {
-    alternateTimer = setInterval(() => {
-      wifiTurn.value = !wifiTurn.value;
-    }, ALTERNATE_INTERVAL_MS);
-  }
   await generateQRCode();
   if (unmounted) return;
 
-  // Set up ResizeObserver to regenerate QR code when container size changes
   if (qrContainer.value) {
-    resizeObserver = new ResizeObserver(() => {
-      qrSize.value = calculateQRSize();
-    });
+    resizeObserver = new ResizeObserver(fitCodes);
     resizeObserver.observe(qrContainer.value);
   }
 
@@ -204,26 +186,45 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true;
-  clearInterval(alternateTimer);
   if (copyFeedbackTimeout) clearTimeout(copyFeedbackTimeout);
   resizeObserver?.disconnect();
   unsubProviders?.();
   unsubCoreState?.();
 });
 
-function calculateQRSize() {
-  if (!qrContainer.value) return 320;
-  const containerWidth = qrContainer.value.clientWidth;
-  const containerHeight = qrContainer.value.clientHeight;
-  // Use the smaller dimension, leaving room for the text and sharing controls.
-  // Two codes side by side each get half the width, less their own padding.
-  const availableSize =
-    wifi.value && !props.alternate
-      ? Math.min(containerWidth / 2 - 40, containerHeight - 180)
-      : Math.min(containerWidth, containerHeight) - 180;
-  // Clamp between 160 and 1024 for usability (supports 4K displays)
-  return Math.max(160, Math.min(1024, availableSize));
+const MIN_SIZE_PX = 96;
+const MAX_SIZE_PX = 1024; // supports 4K displays
+const CODE_PADDING_PX = 32;
+// The text can wrap differently next to a smaller code
+const MAX_FIT_PASSES = 3;
+let fitRun = 0;
+
+/** Make the codes as large as the space allows, below or beside each other. */
+async function fitCodes() {
+  const run = ++fitRun;
+  const container = qrContainer.value;
+  // nothing to measure while hidden; showing it calls this again
+  if (!container?.clientWidth || !container.clientHeight) return;
+  let size = MAX_SIZE_PX;
+  for (let pass = 0; pass < MAX_FIT_PASSES; pass++) {
+    qrSize.value = Math.max(MIN_SIZE_PX, Math.floor(size));
+    await nextTick();
+    if (run !== fitRun || !codes.value) return;
+    const shown = Array.from(codes.value.children).filter(
+      (code) => code.clientHeight > 0,
+    ).length;
+    const inRow = getComputedStyle(codes.value).flexDirection === "row";
+    const [columns, rows] = inRow ? [shown, 1] : [1, shown];
+    const overflow = codes.value.offsetHeight - container.clientHeight;
+    size = Math.min(
+      qrSize.value - overflow / Math.max(1, rows),
+      container.clientWidth / Math.max(1, columns) - CODE_PADDING_PX,
+    );
+    if (size >= qrSize.value) return;
+  }
 }
+
+watch([codes, wifi, qrText, showCopyLink], fitCodes, { flush: "post" });
 
 // The join code must still show when the Wi-Fi details can't be read.
 async function fetchWifi(): Promise<PartyWifi | null> {
@@ -250,7 +251,6 @@ async function generateQRCode() {
     wifi.value = await fetchWifi();
     // Setting the URL is enough — the symbol is derived from it.
     qrCodeUrl.value = url;
-    qrSize.value = calculateQRSize();
   } catch (error) {
     console.error("Failed to generate QR code:", error);
     guestAccessEnabled.value = false;
@@ -270,6 +270,16 @@ async function generateQRCode() {
   justify-content: center;
   width: 100%;
   height: 100%;
+  font-size: clamp(0.8rem, 2vh, 2.5rem);
+  line-height: 1.35;
+}
+
+.qr-codes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+  max-width: 100%;
 }
 
 .qr-display {
@@ -277,8 +287,9 @@ async function generateQRCode() {
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  padding: 1rem;
-  padding-bottom: 0.5rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 1rem;
 }
 
 .qr-link {
@@ -306,6 +317,8 @@ async function generateQRCode() {
 
 .qr-text {
   margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .qr-actions {

@@ -1,6 +1,6 @@
 <template>
   <div class="pointer-events-none absolute inset-0 z-20">
-    <PartyReactionLayer ref="reactionLayer" />
+    <PartyReactionLayer ref="reactionLayer" :swapped="swapped" />
     <PartyRequestBanner
       ref="requestBanner"
       :request-badge-color="requestBadgeColor"
