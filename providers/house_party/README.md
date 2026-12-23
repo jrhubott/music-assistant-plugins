@@ -16,7 +16,8 @@ switches Party off. Party keeps its own settings and can be switched on again.
 - **TV or tablet:** create a TV link in the settings and open it in the browser on that screen. It
   keeps working until you revoke it. Anyone who has the link can see the screen.
 - **Guests:** switch on guest access. The party screen then shows the QR code, and one for the
-  guest Wi-Fi above it when you fill that in. Switching guest access off ends the party.
+  guest Wi-Fi above it when you fill that in. In karaoke mode the two are in opposite corners, and
+  the party code takes turns with the Top DJs. Switching guest access off ends the party.
 - **Hosts:** set a host PIN of at least 6 characters. Whoever enters it on the guest page can control
   the music, remove requests and block devices.
 

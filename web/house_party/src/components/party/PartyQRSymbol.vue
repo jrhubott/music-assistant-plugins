@@ -17,7 +17,7 @@ import { computed } from "vue";
 
 const props = defineProps<{
   value: string;
-  size: number;
+  size?: number;
   color: string;
 }>();
 
