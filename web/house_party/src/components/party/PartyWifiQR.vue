@@ -1,10 +1,10 @@
 <template>
   <div
-    class="flex flex-col items-center gap-2 p-4 pb-2"
+    class="flex max-w-full flex-col items-center gap-2 px-4 py-2"
     data-testid="party-wifi-qr"
   >
     <PartyQRSymbol :value="wifi.qr_data" :size="size" :color="color" />
-    <p class="m-0 text-center break-words" :style="{ width: `${size}px` }">
+    <p class="m-0 text-center wrap-anywhere">
       {{ $t("party.wifi_qr_text") }}
       <strong class="block">{{ wifi.name }}</strong>
     </p>

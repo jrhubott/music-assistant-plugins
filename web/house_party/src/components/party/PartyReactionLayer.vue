@@ -8,7 +8,7 @@
       :key="reaction.id"
       class="floating-reaction"
       :style="{
-        left: `${reaction.left}%`,
+        [swapped ? 'right' : 'left']: `${reaction.offset}%`,
         '--drift': `${reaction.drift}vw`,
         '--duration': `${reaction.duration}s`,
       }"
@@ -23,19 +23,24 @@
 import PartyReactionEmoji from "@/components/party/PartyReactionEmoji.vue";
 import { ref } from "vue";
 
+defineProps<{
+  // anti burn-in: the QR codes are on the right, so reactions rise on the left
+  swapped: boolean;
+}>();
+
 interface FloatingReaction {
   id: number;
   emoji: string;
-  left: number;
+  offset: number;
   drift: number;
   duration: number;
 }
 
 // Keeps a burst of taps from flooding the screen (and the TV's GPU)
 const MAX_ON_SCREEN = 40;
-// Reactions start somewhere along the lower right, away from the QR code
-const LEFT_MIN_PERCENT = 55;
-const LEFT_RANGE_PERCENT = 40;
+// Reactions start along the bottom, in the half away from the QR codes
+const OFFSET_MIN_PERCENT = 55;
+const OFFSET_RANGE_PERCENT = 40;
 const MAX_DRIFT_VW = 6;
 const MIN_DURATION_S = 3.5;
 const DURATION_RANGE_S = 2;
@@ -48,7 +53,7 @@ const add = (emoji: string) => {
   reactions.value.push({
     id: nextId++,
     emoji,
-    left: LEFT_MIN_PERCENT + Math.random() * LEFT_RANGE_PERCENT,
+    offset: OFFSET_MIN_PERCENT + Math.random() * OFFSET_RANGE_PERCENT,
     drift: (Math.random() * 2 - 1) * MAX_DRIFT_VW,
     duration: MIN_DURATION_S + Math.random() * DURATION_RANGE_S,
   });

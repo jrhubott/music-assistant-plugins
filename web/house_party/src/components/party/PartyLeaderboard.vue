@@ -4,7 +4,7 @@
     ref="card"
     :class="
       cn(
-        'pointer-events-none absolute z-10 w-[clamp(14rem,19vw,24rem)] rounded-[1.2vh] bg-black/35 px-[1.6vh] py-[1.2vh] text-white backdrop-blur-md',
+        'pointer-events-none absolute z-10 w-[var(--party-leaderboard-width)] rounded-[1.2vh] bg-black/35 px-[1.6vh] py-[1.2vh] text-white backdrop-blur-md',
         !lightText && 'bg-white/55 text-foreground',
       )
     "
@@ -59,17 +59,17 @@ import {
 const props = defineProps<{
   leaderboard: PartyLeaderboardEntry[];
   lightText: boolean;
-  // anti burn-in: the card moves to the opposite corner with the QR code
+  // anti burn-in: the QR codes are on the right, so the card goes left
   swapped: boolean;
 }>();
 
 const emit = defineEmits<{
   // px from the card's top edge to the bottom of the screen, 0 when hidden,
-  // so the dashboard can keep its QR column clear of the card
+  // so the dashboard can keep the rest clear of the card
   space: [px: number];
 }>();
 
-// rows kept short so the card stays in the corner, clear of the track stack
+// rows kept short so the card stays in the corner
 const MAX_ROWS = 5;
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -77,7 +77,7 @@ const rows = computed(() => props.leaderboard.slice(0, MAX_ROWS));
 
 const cornerStyle = computed(() => ({
   bottom: "calc(var(--party-edge) + var(--party-tip-bar, 0px))",
-  [props.swapped ? "right" : "left"]: "var(--party-edge)",
+  [props.swapped ? "left" : "right"]: "var(--party-edge)",
 }));
 
 const GAP_PX = 12;

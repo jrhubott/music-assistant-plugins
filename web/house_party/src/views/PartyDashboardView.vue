@@ -30,6 +30,8 @@
           'party-content--karaoke': karaokeMode,
           'party-content--album-art': !!albumArtUrl,
           'party-content--light-text': useLightChrome,
+          'party-content--leaderboard': hasLeaderboard,
+          'party-content--swapped': swapped,
         },
       ]"
       :style="{ '--party-leaderboard-space': `${leaderboardSpace}px` }"
@@ -96,33 +98,21 @@
           </Button>
         </div>
       </div>
-      <!-- Karaoke Mode: QR top-left, lyrics center, track stack bottom -->
+      <!-- Karaoke Mode: QR codes left, lyrics center, track stack bottom, leaderboard right -->
       <template v-if="karaokeMode">
-        <div
-          v-show="qrAvailable"
-          class="karaoke-qr"
-          :style="swapped ? { left: 'auto', right: '2vw' } : undefined"
-        >
-          <PartyQR
-            :qr-dark="qrDarkColor"
-            alternate
-            @available="qrAvailable = $event"
-          />
+        <div v-show="qrAvailable" class="karaoke-qr">
+          <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
         </div>
 
         <div
           class="karaoke-lyrics"
           :style="{
-            '--karaoke-pad-left': !qrAvailable
-              ? 'clamp(1rem, 2vw, 2rem)'
-              : swapped
-                ? 'clamp(1rem, 2vw, 2rem)'
-                : 'clamp(6rem, 22vw, 20rem)',
-            '--karaoke-pad-right': !qrAvailable
-              ? 'clamp(1rem, 2vw, 2rem)'
-              : swapped
-                ? 'clamp(6rem, 22vw, 20rem)'
-                : 'clamp(1rem, 2vw, 2rem)',
+            '--karaoke-pad-left': karaokePad(
+              swapped ? hasLeaderboard : qrAvailable,
+            ),
+            '--karaoke-pad-right': karaokePad(
+              swapped ? qrAvailable : hasLeaderboard,
+            ),
           }"
         >
           <LyricsViewer
@@ -174,11 +164,11 @@
       <!-- on a phone it fills the space between the top bar and "Powered by" and scrolls -->
       <div
         v-else
-        class="contents [@media(max-width:768px)]:absolute [@media(max-width:768px)]:top-12 [@media(max-width:768px)]:right-2 [@media(max-width:768px)]:bottom-[calc(var(--party-edge)+2rem)] [@media(max-width:768px)]:left-2 [@media(max-width:768px)]:flex [@media(max-width:768px)]:flex-col [@media(max-width:768px)]:gap-1 [@media(max-width:768px)]:overflow-y-auto"
+        class="contents [@media(max-width:768px)]:absolute [@media(max-width:768px)]:top-12 [@media(max-width:768px)]:right-2 [@media(max-width:768px)]:bottom-[max(calc(var(--party-edge)+2rem),var(--party-leaderboard-space))] [@media(max-width:768px)]:left-2 [@media(max-width:768px)]:flex [@media(max-width:768px)]:flex-col [@media(max-width:768px)]:gap-1 [@media(max-width:768px)]:overflow-y-auto"
       >
         <!-- QR Code and Lyrics -->
         <div
-          v-show="(qrAvailable && !queueEmpty) || displayLyrics"
+          v-show="qrAvailable || displayLyrics"
           :class="[
             'qr-section',
             {
@@ -226,12 +216,6 @@
             <p class="empty-message">
               {{ $t("party.empty_queue_message") }}
             </p>
-            <div class="empty-qr">
-              <PartyQR
-                :qr-dark="qrDarkColor"
-                @available="qrAvailable = $event"
-              />
-            </div>
           </div>
           <div v-else-if="queueEmpty" class="empty-state">
             <Music :size="120" class="empty-icon" />
@@ -355,6 +339,10 @@ const refreshPartyPlayer = async () => {
 const qrAvailable = ref(true); // Optimistic default; PartyQR emits false if guest access disabled
 const displayLyrics = computed(() => karaokeMode.value); // Lyrics shown whenever karaoke mode is on
 const leaderboardSpace = ref(0); // px the corner leaderboard takes from the bottom
+const hasLeaderboard = computed(() => leaderboardSpace.value > 0);
+// Keeps the lyrics clear of what stands beside them
+const karaokePad = (occupied: boolean) =>
+  occupied ? "20vw" : "clamp(1rem, 2vw, 2rem)";
 const karaokeMode = ref(false); // Whether karaoke mode layout is active
 const highlightAhead = ref(true); // Whether lyric highlight finishes at LRC time
 const wordHighlight = computed(() => partyConfig.value?.word_highlight ?? true);
@@ -432,7 +420,9 @@ onBeforeUnmount(() => {
 });
 
 // Compact mode: hide previous tracks on small screens to reclaim space
-const compactQuery = window.matchMedia("(max-width: 768px)");
+const compactQuery = window.matchMedia(
+  "(max-width: 768px), (max-width: 1024px) and (orientation: portrait)",
+);
 const isCompact = ref(compactQuery.matches);
 const handleCompactChange = (e: MediaQueryListEvent) => {
   isCompact.value = e.matches;
@@ -874,6 +864,8 @@ watch(
 .party-view {
   /* the gap between the overlays and the edges of the screen */
   --party-edge: 4px;
+  --party-leaderboard-width: clamp(11rem, 19vw, 24rem);
+  --party-top-bar: 3.5rem;
   width: 100%;
   height: 100vh;
   overflow: hidden;
@@ -938,20 +930,14 @@ watch(
 }
 
 .qr-section {
-  flex: 0 0 42vw;
+  flex: 0 0 28vw;
   display: flex;
   align-items: center;
   justify-content: center;
-  align-self: center;
-  height: 60vh;
-  /* keep the QR clear of the leaderboard in the corner below; the content
-     padding already covers the part of that space taken by the tip bar */
-  --party-qr-clearance: max(
-    0px,
-    var(--party-leaderboard-space, 0px) - var(--party-bottom-reserve, 0px)
-  );
-  max-height: calc(100% - var(--party-qr-clearance));
-  margin-bottom: var(--party-qr-clearance);
+  height: 100%;
+  box-sizing: border-box;
+  /* the party name is above the codes */
+  padding-top: max(0px, var(--party-top-bar) - 2vw);
 }
 
 .qr-wrapper {
@@ -1006,6 +992,16 @@ watch(
   min-width: 0;
 }
 
+/* The leaderboard has a column of its own, opposite the QR codes */
+.party-content--leaderboard .track-stack {
+  margin-right: calc(var(--party-leaderboard-width) + var(--party-edge));
+}
+
+.party-content--leaderboard.party-content--swapped .track-stack {
+  margin-right: 0;
+  margin-left: calc(var(--party-leaderboard-width) + var(--party-edge));
+}
+
 .track-list {
   position: relative;
   width: 100%;
@@ -1044,12 +1040,6 @@ watch(
   color: rgba(var(--rgb-on-surface), 0.9);
 }
 
-.empty-qr {
-  width: min(70vh, 90%);
-  height: 55vh;
-  margin-top: 1vh;
-}
-
 .empty-message {
   font-size: 1.25rem;
   color: rgba(var(--rgb-on-surface), 0.7);
@@ -1077,18 +1067,17 @@ watch(
 
 .karaoke-qr {
   position: absolute;
-  top: 5vw;
-  left: 2vw;
+  top: var(--party-top-bar);
+  bottom: var(--party-bottom-reserve, 2vw);
+  left: 0;
   z-index: 6;
-  max-width: 20vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1vh;
+  /* as wide as the space beside the track stack */
+  width: 20vw;
 }
 
-.karaoke-qr :deep(.qr-display) {
-  padding: clamp(0.5rem, 1vw, 1.5rem);
+.party-content--swapped .karaoke-qr {
+  left: auto;
+  right: 0;
 }
 
 .karaoke-lyrics {
@@ -1189,11 +1178,10 @@ watch(
   max-width: 400px;
 }
 
-/* Responsive adjustments */
-@media (max-width: 1024px) {
-  /* Karaoke */
-  .karaoke-qr {
-    max-width: 25vw;
+/* Phones and upright tablets. Not a TV, which can be as small as 960x540. */
+@media (max-width: 768px), (max-width: 1024px) and (orientation: portrait) {
+  .party-view {
+    --party-leaderboard-width: clamp(14rem, 40vw, 20rem);
   }
 
   .karaoke-lyrics {
@@ -1212,11 +1200,26 @@ watch(
     gap: 1rem;
   }
 
+  .party-view .party-content--leaderboard {
+    padding-bottom: var(--party-leaderboard-space);
+  }
+
+  .party-content--leaderboard .track-stack,
+  .party-content--leaderboard.party-content--swapped .track-stack {
+    margin: 0;
+  }
+
   .qr-section {
-    flex: 0 1 auto;
-    height: auto;
-    align-self: auto;
-    overflow: hidden;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    padding-top: calc(var(--party-top-bar) - 1rem);
+  }
+
+  /* too low for two codes above each other */
+  .qr-section :deep(.qr-codes) {
+    flex-direction: row;
+    align-items: flex-start;
   }
 
   .qr-section--with-lyrics {
@@ -1258,10 +1261,6 @@ watch(
 
   .qr-icon {
     font-size: 40px !important;
-  }
-
-  .qr-text {
-    font-size: 0.875rem;
   }
 
   .qr-subtext {
@@ -1307,8 +1306,8 @@ watch(
   }
 
   .qr-section {
-    flex: 1 0 auto;
-    max-height: none;
+    flex: 1 0 40vh;
+    padding-top: 0;
   }
 
   .qr-section--with-lyrics {
