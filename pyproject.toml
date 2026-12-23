@@ -143,7 +143,21 @@ convention = "pep257"
 # written to the style of the server
 "providers/elevenlabs_tts/**" = ["FBT001", "FBT002", "PLR0913", "PTH118", "TRY300"]
 "providers/house_party/provider.py" = ["C901", "FBT001", "FBT002", "FBT003", "PLR0912"]
+"providers/house_dj/**" = [
+  "C901",
+  "FBT001",
+  "FBT002",
+  "FBT003",
+  "PERF401",
+  "PLR0911",
+  "PLR0912",
+  "PLR0913",
+  "PLR0917",
+  "SIM102",
+  "TRY400",
+]
 "scripts/**" = ["INP001", "S311", "S603", "S607", "SLF001", "T201"]
+"tests/house_dj/**" = ["ARG001", "FBT002", "PERF401", "PLR0913", "PLR0917"]
 "tests/house_party/**" = ["FBT002"]
 "tests/test_catalog.py" = ["S603", "S607"]
 "tests/**" = ["D101", "D102", "D103", "D107", "FBT001", "FBT003", "S311", "SLF001"]
@@ -153,8 +167,14 @@ fixture-parentheses = false
 mark-parentheses = false
 
 [tool.ruff.lint.isort]
-known-first-party = ["elevenlabs_tts", "house_party", "light_controller", "music_assistant"]
+known-first-party = [
+  "elevenlabs_tts",
+  "house_dj",
+  "house_party",
+  "light_controller",
+  "music_assistant",
+]
 
 [tool.codespell]
 ignore-words-list = "acn,hass,listenin"
-skip = "uv.lock,LICENSE,*/translations/*,*/house_party/web/*,*/node_modules/*,pnpm-lock.yaml"
+skip = "uv.lock,LICENSE,*/translations/*,*/house_dj/web/*,*/house_party/web/*,*/node_modules/*,pnpm-lock.yaml"

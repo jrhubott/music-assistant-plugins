@@ -1,0 +1,1 @@
+var e=`Indietro`,t=`Annulla`,n=`Chiudi`,r=`Cerca`,i={back:e,cancel:t,close:n,search:r};export{e as back,t as cancel,n as close,i as default,r as search};

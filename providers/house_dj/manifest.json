@@ -1,0 +1,34 @@
+{
+  "type": "plugin",
+  "domain": "house_dj",
+  "stage": "alpha",
+  "name": "House DJ",
+  "description": "An AI host talks between your songs, like a radio DJ: on any queue, or as a show made from a playlist.",
+  "codeowners": [
+    "@jrhubott"
+  ],
+  "provides": [
+    "recommendations"
+  ],
+  "multi_instance": false,
+  "builtin": false,
+  "requirements": [],
+  "documentation": "https://github.com/jrhubott/music-assistant-plugins/blob/main/providers/house_dj/README.md",
+  "page": {
+    "label": "House DJ",
+    "scope": "queues.control",
+    "icon": "mdi-radio"
+  },
+  "menu_actions": [
+    {
+      "id": "play_show",
+      "label": "Play with House DJ",
+      "media_types": [
+        "playlist"
+      ],
+      "scope": "config.providers.write",
+      "icon": "mdi-radio",
+      "requires_player": true
+    }
+  ]
+}

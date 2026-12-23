@@ -6,6 +6,7 @@
   "maintainers": ["jrhubott"],
   "plugins": {
     "elevenlabs_tts": {"added": "2026-12-22T00:00:00Z"},
+    "house_dj": {"added": "2026-12-22T00:00:00Z"},
     "house_party": {"added": "2026-12-22T00:00:00Z"},
     "light_controller": {"added": "2026-12-22T00:00:00Z"}
   }

@@ -11,10 +11,12 @@ UV_PROJECT_ENVIRONMENT=.venv-dev uv sync --quiet --no-default-groups --group dev
 .venv/bin/codespell
 
 if command -v pnpm > /dev/null; then
-  echo "== web/house_party"
-  (cd web/house_party && pnpm install --frozen-lockfile --silent && pnpm check > /dev/null)
+  for page in web/*/; do
+    echo "== ${page%/}"
+    (cd "$page" && pnpm install --frozen-lockfile --silent && pnpm check > /dev/null)
+  done
 else
-  echo "Skipped the pages of House Party: pnpm is not installed"
+  echo "Skipped the pages of House DJ and House Party: pnpm is not installed"
 fi
 
 check() {

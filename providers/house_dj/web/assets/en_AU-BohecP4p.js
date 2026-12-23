@@ -1,0 +1,1 @@
+var e={"card.customize":`Customise`,"customize.title":`Customise show`,"hosts.editor.title":`Customise host`};export{e as default};

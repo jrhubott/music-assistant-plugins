@@ -1,0 +1,1 @@
+var e=`Powrót`,t=`Anuluj`,n=`Zamknij`,r=`Szukaj`,i=`Więcej opcji`,a=`Pokaż więcej`,o=`Pokaż mniej`,s={back:e,cancel:t,close:n,search:r,more_options:i,show_more:a,show_less:o,"tooltip.help":`Pomoc`};export{e as back,t as cancel,n as close,s as default,i as more_options,r as search,o as show_less,a as show_more};

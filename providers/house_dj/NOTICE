@@ -1,0 +1,13 @@
+House DJ
+
+This plugin contains code first written for the Music Assistant server and frontend, and for forks
+of them, licensed under the Apache License 2.0:
+
+- the Python files, the prompts and the presets, from the AI Radio plugin of
+  https://github.com/music-assistant/server
+- the page in web/, from https://github.com/music-assistant/frontend
+
+The icon is "Radio Minimalistic" from the Solar icon set by 480 Design, licensed under CC BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+
+web/licenses.md lists the packages that are built into the page, with their licenses.

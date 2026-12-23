@@ -45,18 +45,24 @@ jobs:
       - run: uv run --no-sync pytest
 
   pages:
-    name: Pages of House Party
+    name: Pages of ${{ matrix.domain }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [house_dj, house_party]
+    env:
+      DOMAIN: ${{ matrix.domain }}
     defaults:
       run:
-        working-directory: web/house_party
+        working-directory: web/${{ matrix.domain }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: web/house_party/package.json
+          package_json_file: web/${{ matrix.domain }}/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -64,7 +70,7 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       # the built pages are committed, and have to match their source
-      - run: test -z "$(git status --porcelain ../../providers/house_party/web)"
+      - run: test -z "$(git status --porcelain "../../providers/$DOMAIN/web")"
 
   # the checks every release gets in the community catalog
   catalog:
@@ -72,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: [elevenlabs_tts, house_party, light_controller]
+        domain: [elevenlabs_tts, house_dj, house_party, light_controller]
         channel: ["2.11", nightly]
     uses: music-assistant/community-catalog/.github/workflows/check-provider.yml@main
     with:

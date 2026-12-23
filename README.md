@@ -6,6 +6,7 @@ Community plugins for [Music Assistant](https://music-assistant.io).
 |---|---|
 | [Light Controller](providers/light_controller/README.md) | Light shows that follow the music, on any mix of Hue lights and E1.31 (DMX) fixtures. Also sends music data to consoles, Home Assistant and MQTT. |
 | [ElevenLabs Text-to-speech](providers/elevenlabs_tts/README.md) | Turns text into speech using the voices of your ElevenLabs account. |
+| [House DJ](providers/house_dj/README.md) | An AI host talks between the songs of your playlists, or of whatever is playing. |
 | [House Party](providers/house_party/README.md) | Guests request songs from their phone, and a screen shows the queue, the lyrics and the reactions. |
 
 They are not part of Music Assistant and its team does not support them. Report a problem in the
@@ -23,9 +24,9 @@ Each plugin is a folder in `providers/`, named after its domain, with its tests 
 same name in `tests/`. Servers install only the plugin's own folder, so it holds a copy of the
 license.
 
-The pages of House Party are built from `web/house_party/` with Node.js and pnpm. The result is
-committed in the plugin, so installing it needs neither; see its
-[README](web/house_party/README.md).
+The pages of House DJ and House Party are built from `web/` with Node.js and pnpm. The result is
+committed in the plugin, so installing it needs neither; see the READMEs of
+[House DJ](web/house_dj/README.md) and [House Party](web/house_party/README.md).
 
 `.venv` holds the stable server and `.venv-dev` the development one. Their versions are the
 `server-stable` and `server-dev` groups in `pyproject.toml`; after raising one, copy the
@@ -40,6 +41,7 @@ domain and the version, on a commit of `main`:
 |---|---|
 | Light Controller | `light_controller-v1.2.3` |
 | ElevenLabs Text-to-speech | `elevenlabs_tts-v1.2.3` |
+| House DJ | `house_dj-v1.2.3` |
 | House Party | `house_party-v1.2.3` |
 
 The private catalog below picks it up within minutes and shows its text in the Marketplace as
