@@ -6,7 +6,12 @@
 
 import { ref } from "vue";
 import api from "@/plugins/api";
-import { EventType, type PartyConfig } from "@/plugins/api/interfaces";
+import {
+  type EventMessage,
+  EventType,
+  type PartyConfig,
+  type PartyProviderEvent,
+} from "@/plugins/api/interfaces";
 import { store } from "@/plugins/store";
 
 const config = ref<PartyConfig | null>(null);
@@ -69,6 +74,12 @@ function ensureSubscribed() {
       config.value = null;
       loaded.value = true;
     }
+  });
+
+  // The party goes on when only its screen changes, so no provider is updated
+  api.subscribe(EventType.PROVIDER_EVENT, async (evt: EventMessage) => {
+    const data = evt.data as PartyProviderEvent | undefined;
+    if (data?.event === "config_updated") await fetchConfig(true);
   });
 
   // Remote access toggle fires CORE_STATE_UPDATED; refresh config so the

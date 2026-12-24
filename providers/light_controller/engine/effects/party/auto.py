@@ -96,7 +96,7 @@ class PartyAutoEffect(PartyEffect):
             chosen_by=chosen_by,
             phase=self._tracker.section.value,
             effects=tuple(sorted(running.effects)),
-            white_amount=PARTY_WHITE_AMOUNTS[running.amount],
+            white_amount=PARTY_WHITE_AMOUNTS[running.amount] if running.white else "off",
             strobes=running.strobes,
             blackout_beats=running.blackout_beats,
             colors=running.colors,
@@ -229,7 +229,8 @@ class PartyAutoEffect(PartyEffect):
             phrase = max(grid.bar - self._tracker.bar_origin, 0) // PHRASE_BARS
             floor = levels.groove / 2 if phrase % 2 == 1 or dark_gaps else levels.groove
         lifted = [_lift(_gain(color, levels.gain), floor) for color in colors]
-        has_blinder = "double_tap" not in scene.show.effects and not scene.show.soft
+        show = scene.show
+        has_blinder = show.white and not show.soft and "double_tap" not in show.effects
         if not has_blinder or grid.bar <= 0 or grid.bar % _BLINDER_BARS or grid.bar_beat:
             return lifted
         blinder = _BLINDER_AMOUNT * scene.hit(_BLINDER_FADE_US)
@@ -275,6 +276,8 @@ class PartyAutoEffect(PartyEffect):
         flash = math.exp(-max(0, elapsed_us - slam_us) / _SLAM_FADE_US)
         if show.soft:
             flash = self._whites.swell()
+        elif not show.white:
+            flash = 0.0
         return self._whites.lay_over([lerp(color, scene.settings.white, flash) for color in colors])
 
 

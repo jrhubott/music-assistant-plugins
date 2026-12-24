@@ -187,7 +187,7 @@ In `auto`:
 |---|---|
 | `style` | `chill`, `groove`, `club` or `rave` |
 | `chosen_by` | `song`, `setting`, or `default` for a song that is not analyzed |
-| `effects`, `white_amount`, `strobes`, `blackout_beats`, `colors` | What it uses for this song; `colors` is null for all cover colors |
+| `effects`, `white_amount`, `strobes`, `blackout_beats`, `colors` | What it uses for this song; `colors` is null for all cover colors, and `white_amount` is `off` without white flashes |
 | `analyzed` | Whether Music Assistant has analyzed the song. The fields below are only there when it has. |
 | `score`, `reasons` | How hard the song hits, and what each measurement added to that. Below -0.75 is chill, from 1.75 club and from 3.5 rave. |
 | `tempo`, `loudness`, `energy`, `danceability` | What was measured: beats per minute, LUFS, 1 to 10 and 0 to 1 |
@@ -202,6 +202,8 @@ plugin of a Music Assistant fork and look the same:
 
 - `smooth`, `ambient`, `flashing` and `energetic` move the cover colors; `party` uses vivid ones.
 - `party_auto` follows the song: it picks looks by section, builds up to drops and adds white hits.
+  The setting "No white flashes" leaves out all of its white hits, flashes and strobes, also in
+  awesome mode. It does not change the other shows.
 - `chase`, `shockwave`, `color_slam`, `two_tone`, `rhythm_section`, `confetti` and `warm_up` show
   a single look of the party modes.
 

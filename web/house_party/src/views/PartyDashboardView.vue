@@ -65,7 +65,7 @@
         <!-- Controls: opposite the party name -->
         <div class="flex items-center gap-2 shrink-0">
           <!-- Guest access badge sits ahead of the icon cluster -->
-          <template v-if="!isFullscreen">
+          <template v-if="!isFullscreen && !justUs">
             <Badge v-if="qrAvailable" variant="warning">
               <WifiIcon :size="11" />
               <span class="max-md:sr-only">
@@ -79,6 +79,19 @@
               </span>
             </Badge>
           </template>
+
+          <Button
+            v-if="showJustUsButton"
+            variant="ghost-icon"
+            size="icon-sm"
+            :aria-label="justUsLabel"
+            :aria-pressed="justUs"
+            :title="justUsLabel"
+            @click="toggleJustUs"
+          >
+            <QrCode v-if="justUs" class="size-[13px]" />
+            <House v-else class="size-[13px]" />
+          </Button>
 
           <!-- Fullscreen: minimize button -->
           <Button
@@ -107,7 +120,7 @@
       <!-- Karaoke Mode: lyrics above, then in a row the Wi-Fi code, the track stack
            and the tile that the leaderboard shares with the party code -->
       <template v-if="karaokeMode">
-        <div v-show="qrAvailable" class="karaoke-qr">
+        <div v-show="codesShown" class="karaoke-qr">
           <PartyQR
             wifi-only
             @available="qrAvailable = $event"
@@ -140,7 +153,7 @@
             <Music :size="60" class="empty-icon" />
             <h2 class="empty-title">
               {{
-                qrAvailable
+                codesShown
                   ? $t("party.empty_queue_message")
                   : $t("party.nothing_playing")
               }}
@@ -174,17 +187,17 @@
       >
         <!-- QR Code and Lyrics -->
         <div
-          v-show="qrAvailable || displayLyrics"
+          v-show="codesShown || displayLyrics"
           :class="[
             'qr-section',
             {
               'qr-section--with-lyrics': displayLyrics,
-              'qr-section--lyrics-only': displayLyrics && !qrAvailable,
+              'qr-section--lyrics-only': displayLyrics && !codesShown,
             },
           ]"
         >
           <div
-            v-show="qrAvailable"
+            v-show="codesShown"
             class="qr-wrapper"
             :style="swapped && displayLyrics ? { order: 1 } : undefined"
           >
@@ -192,10 +205,7 @@
           </div>
           <div
             v-if="displayLyrics"
-            :class="[
-              'lyrics-section',
-              { 'lyrics-section--full': !qrAvailable },
-            ]"
+            :class="['lyrics-section', { 'lyrics-section--full': !codesShown }]"
           >
             <LyricsViewer
               :media-item="store.curQueueItem?.media_item"
@@ -215,7 +225,7 @@
         <!-- Track Stack or Empty State -->
         <div class="track-stack" :style="swapped ? { order: -1 } : undefined">
           <!-- Empty State: with guest access, invite guests to pick the first song -->
-          <div v-if="queueEmpty && qrAvailable" class="empty-state">
+          <div v-if="queueEmpty && codesShown" class="empty-state">
             <h2 class="empty-title">
               {{ $t("party.empty_queue_title") }}
             </h2>
@@ -305,19 +315,25 @@ import {
 } from "@/plugins/api/interfaces";
 import { store } from "@/plugins/store";
 import {
+  House,
   Maximize2,
   Minimize2,
   Music,
+  QrCode,
   Speaker,
   WifiIcon,
   WifiOff,
 } from "@lucide/vue";
-import { useMediaQuery } from "@vueuse/core";
+import { useIdle, useMediaQuery } from "@vueuse/core";
 import Color from "color";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { isDark } from "@/composables/useTheme";
 
-const { config: partyConfig, fetchConfig } = usePartyConfig();
+const {
+  config: partyConfig,
+  loaded: configLoaded,
+  fetchConfig,
+} = usePartyConfig();
 useReloadOnUpdate();
 
 // Set by the unmount hook, so the async work below can tell that the view it
@@ -347,12 +363,18 @@ const refreshPartyPlayer = async () => {
 };
 
 const qrAvailable = ref(true); // Optimistic default; PartyQR emits false if guest access disabled
+// Just Us Mode leaves everything for guests off the screen
+const justUs = computed(() => partyConfig.value?.just_us ?? false);
+// Not before the config is there, or the codes would flash up in Just Us Mode
+const codesShown = computed(
+  () => qrAvailable.value && configLoaded.value && !justUs.value,
+);
 const displayLyrics = computed(() => karaokeMode.value); // Lyrics shown whenever karaoke mode is on
 const joinUrl = ref("");
 // A phone can't scan its own screen
 const isPhone = useMediaQuery("(max-width: 768px)");
 const tileJoinUrl = computed(() =>
-  karaokeMode.value && qrAvailable.value && !isPhone.value ? joinUrl.value : "",
+  karaokeMode.value && codesShown.value && !isPhone.value ? joinUrl.value : "",
 );
 const leaderboardSpace = ref(0); // px the corner leaderboard takes from the bottom
 const hasLeaderboard = computed(() => leaderboardSpace.value > 0);
@@ -394,10 +416,35 @@ const qrDarkColor = computed(() =>
   useLightChrome.value ? "#FFFFFF" : "#000000",
 );
 
-const partyName = computed(() => partyConfig.value?.party_name ?? null);
+const partyName = computed(() =>
+  justUs.value ? null : (partyConfig.value?.party_name ?? null),
+);
 const hideBackButton = computed(
   () => partyConfig.value?.hide_back_button ?? false,
 );
+// The button is there only while someone is at the screen, and not where guests
+// can reach it.
+const JUST_US_BUTTON_MS = 5000;
+const { idle: nobodyThere } = useIdle(JUST_US_BUTTON_MS, {
+  initialState: true,
+  events: ["mousemove", "mousedown", "touchstart", "keydown"],
+  listenForVisibilityChange: false,
+});
+const showJustUsButton = computed(
+  () => !!partyConfig.value && !hideBackButton.value && !nobodyThere.value,
+);
+const justUsLabel = computed(() =>
+  $t(justUs.value ? "party.just_us_off" : "party.just_us_on"),
+);
+const toggleJustUs = async () => {
+  try {
+    // the server answers with an event that updates the config on every screen
+    await api.sendCommand("house_party/just_us", { enabled: !justUs.value });
+  } catch (error) {
+    // the reason is shown already
+    console.error("Failed to switch Just Us Mode:", error);
+  }
+};
 const partyInstanceId = computed(
   () =>
     Object.values(api.providers).find((p) => p.domain === "house_party")
@@ -536,7 +583,7 @@ const queueEmpty = computed(
   () => !store.curQueueItem && !visibleItems.value.length,
 );
 const tips = computed(() =>
-  partyTips(partyConfig.value, qrAvailable.value, queueEmpty.value),
+  partyTips(partyConfig.value, codesShown.value, queueEmpty.value),
 );
 const showTipBar = computed(() => !accessError.value && tips.value.length > 0);
 

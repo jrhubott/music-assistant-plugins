@@ -492,6 +492,12 @@ async def test_settings_apply_while_the_lights_run(mass: MusicAssistant) -> None
     assert zone.effect is not chase
     await save(awesome=True)
     assert provider._brightness.level == 1.0
+    assert provider._zone.show.settings["white_flashes"] is True
+    before = zone.effect
+    await save(no_white_flashes=True)
+    assert zone.effect is not before
+    assert zone.effect._settings.show.white_flashes is False
+    assert provider._zone.show.settings["white_flashes"] is False
 
 
 @pytest.mark.usefixtures("bridge", "streamers")

@@ -18,6 +18,11 @@ switches Party off. Party keeps its own settings and can be switched on again.
 - **Guests:** switch on guest access. The party screen then shows the QR code, and one for the
   guest Wi-Fi above it when you fill that in. In karaoke mode the two are in opposite corners, and
   the party code takes turns with the Top DJs. Switching guest access off ends the party.
+- **Just us:** Just Us Mode takes the QR codes, the party name and the tips off the party screen, for
+  when there are no guests. Switch it at the top of the settings, or on the party screen: move the
+  mouse or touch the screen, and a button appears at the top. It changes only the screen, so guests
+  who joined earlier can still request songs. "Hide the Exit Button in Full Screen" hides this
+  button too, for a screen that guests can reach.
 - **Hosts:** set a host PIN of at least 6 characters. Whoever enters it on the guest page can control
   the music, remove requests and block devices.
 

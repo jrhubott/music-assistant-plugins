@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -17,10 +18,12 @@ from light_controller.engine.effects import (
     ShowSettings,
     create_effect,
 )
+from light_controller.engine.effects.party.show import PARTY_EFFECTS
 from light_controller.engine.light import Light, row_positions
 from light_controller.engine.preview import PREVIEWS, _music, _stages, render_preview
 
-from .shows import FRAMES, KEEP_EVERY, RECORDING, play, shows
+from .scenario import ROOMS, Scenario
+from .shows import FRAMES, KEEP_EVERY, RECORDING, UINT16_MAX, play, shows
 
 
 @pytest.mark.parametrize("name", shows())
@@ -42,6 +45,32 @@ def test_shows_start_without_any_music(name: str) -> None:
     assert len(colors) == 2
     assert all(isinstance(color, Color) for color in colors)
     effect.reset()
+
+
+@pytest.mark.parametrize("awesome", [True, False])
+@pytest.mark.parametrize("style", ["chill", "groove", "club", "rave"])
+def test_party_auto_can_do_without_white(style: str, awesome: bool) -> None:
+    show = ShowSettings(
+        style=style,
+        intensity="brutal",
+        white_amount="max",
+        strobes="peaks",
+        effects=dict.fromkeys(PARTY_EFFECTS, "always"),
+        awesome=awesome,
+    )
+    scenario = Scenario(seed=21, lights=ROOMS["walls"])
+
+    def shows_white(show: ShowSettings) -> bool:
+        """Return whether it matters which white the hits have, so whether there are any."""
+        normal, full = (
+            list(play(("party_auto", scenario, PartySettings(full_white=full, show=show))))
+            for full in (False, True)
+        )
+        assert max(max(color) for frame in normal for color in frame) > UINT16_MAX / 2
+        return normal != full
+
+    assert shows_white(show)
+    assert not shows_white(replace(show, white_flashes=False))
 
 
 def test_unknown_shows_are_refused() -> None:
