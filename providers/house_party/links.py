@@ -2,7 +2,7 @@
 Links that open the screens of the plugin without a password.
 
 The links hold a join code of the server, which the screen exchanges for a token of an account
-that can only look. There are three:
+that can only look, and switch Just Us Mode. There are three:
 
 - The guest link, in the QR code, signs a phone in as a guest until the party ends.
 - The TV link signs a screen in for good: its code does not run out for ten years. The token it is

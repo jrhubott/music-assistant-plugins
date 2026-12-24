@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from .outputs.catalog import DriverPlan
 
 _AWESOME: Final[str] = "awesome"
+_NO_WHITE_FLASHES: Final[str] = "no_white_flashes"
 _BRIGHTNESS: Final[str] = "brightness"
 _EFFECT: Final[str] = "effect"
 _PARTY_AUTO: Final[str] = "party_auto"
@@ -77,6 +78,7 @@ def look_entries() -> list[ConfigEntry]:
     """Return the settings for how a zone looks."""
     return [
         _switch(_AWESOME, default=False),
+        _switch(_NO_WHITE_FLASHES, default=False),
         ConfigEntry(
             key=_BRIGHTNESS,
             type=ConfigEntryType.INTEGER,
@@ -176,8 +178,10 @@ def read_options(config: ProviderConfig) -> ZoneOptions:
         handoff=values["party_handoff"],
         awesome=awesome,
         flash_limit=not values["no_flash_limit"],
+        white_flashes=not values[_NO_WHITE_FLASHES],
     )
-    # awesome mode overrides everything but the style, the vivid colors and the flash limit
+    # awesome mode overrides everything but the style, the vivid colors, the white flashes
+    # and the flash limit
     return ZoneOptions(
         effect=_PARTY_AUTO if awesome else values[_EFFECT],
         party=PartySettings(
@@ -199,10 +203,11 @@ def _chosen(values: Mapping[str, Any]) -> dict[str, Any]:
         **{
             key.removeprefix("party_"): value
             for key, value in values.items()
-            if key not in effect_keys and key != "no_flash_limit"
+            if key not in effect_keys and key not in {"no_flash_limit", _NO_WHITE_FLASHES}
         },
         "effects": {effect: values[_effect_key(effect)] for effect in PARTY_EFFECTS},
         "flash_limit": not values["no_flash_limit"],
+        "white_flashes": not values[_NO_WHITE_FLASHES],
     }
 
 

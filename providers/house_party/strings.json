@@ -1,5 +1,9 @@
 {
   "config_entries": {
+    "just_us": {
+      "label": "Just Us Mode",
+      "description": "For when there are no guests. Takes the QR codes, the party name and the tips off the party screen, right away. Guest access stays as it is. The button at the top of the party screen switches this too; it appears when you move the mouse or touch the screen."
+    },
     "mode": {
       "label": "Party Mode",
       "description": "How the party audio is played. In venue mode an existing player plays the music out loud for everyone in the room. In remote mode every guest listens on their own device (silent-disco style).",
@@ -46,7 +50,7 @@
     },
     "hide_back_button": {
       "label": "Hide the Exit Button in Full Screen",
-      "description": "Hide the button that leaves full screen, for a screen that guests can reach."
+      "description": "Hide the button that leaves full screen and the one for Just Us Mode, for a screen that guests can reach."
     },
     "show_progress_bar": {
       "label": "Show Progress Bar for the current playing song",

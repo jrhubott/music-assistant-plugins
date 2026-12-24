@@ -19,7 +19,7 @@ class AutoReport:
         that is not analyzed.
     :param phase: What it plays now: a section of the song, or a build, dip or drop.
     :param effects: The effects that may come up.
-    :param white_amount: How often it hits with white: low, medium, high or max.
+    :param white_amount: How often it hits with white: low, medium, high or max, or off for never.
     :param strobes: When it strobes: off, big_drops, drops or peaks.
     :param blackout_beats: Beats of darkness before a drop.
     :param colors: Colors per song, None for the whole palette.

@@ -95,6 +95,8 @@ class WhiteHits:
         :param colors: The colors of the look.
         """
         scene, grid = self._scene, self._scene.grid
+        if not scene.show.white:
+            return colors
         strobe = self.phrase_strobe()
         if strobe is not None:
             return self.strobe_colors(colors, lit=strobe)
@@ -119,7 +121,9 @@ class WhiteHits:
 
     def reserved(self) -> int:
         """Return how many flashes the colors must leave free, 0 while white plays."""
-        return 0 if self._is_white_now() else self._hits_ahead(WINDOW_US)
+        if not self._scene.show.white or self._is_white_now():
+            return 0
+        return self._hits_ahead(WINDOW_US)
 
     def swell(self) -> float:
         """Return the white of the one swell a soft song can get, 0.0 outside it."""

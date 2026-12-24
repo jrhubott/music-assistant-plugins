@@ -136,7 +136,11 @@
     },
     "awesome": {
       "label": "Awesome mode",
-      "description": "Gives every song the most it can take: runs Party Auto at full brightness and pushes the style of the song to its limit, from rich color with one white swell for Chill to every effect and strobe for Rave. Overrides every other light setting except the style, the vivid colors, the light latency and the flash limit."
+      "description": "Gives every song the most it can take: runs Party Auto at full brightness and pushes the style of the song to its limit, from rich color with one white swell for Chill to every effect and strobe for Rave. Overrides every other light setting except the style, the vivid colors, the light latency, the flash limit and No white flashes."
+    },
+    "no_white_flashes": {
+      "label": "No white flashes",
+      "description": "For a relaxed evening: Party Auto and awesome mode play in color only, without white hits, flashes or strobes. The other light shows stay as they are."
     },
     "brightness": {
       "label": "Brightness",

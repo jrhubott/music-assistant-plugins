@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 PARTY_STYLES: Final[tuple[str, ...]] = ("auto", "chill", "groove", "club", "rave")
@@ -22,6 +22,10 @@ PARTY_EFFECTS: Final[tuple[str, ...]] = (
     "hard_cut",
     "white_swap",
     "dark_gaps",
+)
+# those of them that are white
+_WHITE_EFFECTS: Final[frozenset[str]] = frozenset(
+    {"backbeat", "double_tap", "kick_hits", "white_ring", "white_build", "white_swap"}
 )
 PARTY_EFFECT_CHOICES: Final[tuple[str, ...]] = ("auto", "always", "never")
 
@@ -67,6 +71,8 @@ class ShowSettings:
     handoff: bool = DEFAULT_PARTY_HANDOFF
     awesome: bool = False
     flash_limit: bool = True
+    # off keeps every white hit, flash and strobe out, also in awesome mode
+    white_flashes: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +99,8 @@ class Show:
     handoff: bool
     # let a song without other white swell to white once, on its biggest drop
     swell: bool = False
+    # hit, flash and strobe with white at all
+    white: bool = True
 
     @property
     def soft(self) -> bool:
@@ -136,6 +144,21 @@ def resolve_show(settings: ShowSettings, song_style: str | None) -> Show:
     :param settings: What the user asked for.
     :param song_style: The style the song analysis suggests, None while it is unknown.
     """
+    show = _choose_show(settings, song_style)
+    if settings.white_flashes:
+        return show
+    return replace(
+        show,
+        effects=show.effects - _WHITE_EFFECTS,
+        strobes="off",
+        slam=False,
+        swell=False,
+        white=False,
+    )
+
+
+def _choose_show(settings: ShowSettings, song_style: str | None) -> Show:
+    """Return the effects of a song, white ones included."""
     unknown = _UNKNOWN_AWESOME_STYLE if settings.awesome else _UNKNOWN_STYLE
     style = settings.style if settings.style != "auto" else song_style or unknown
     if settings.awesome:

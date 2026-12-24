@@ -144,6 +144,8 @@
   "party.leaderboard_requests": "{0} requests",
   "party.leaderboard_title": "Top DJs",
   "party.join_label": "Join the party",
+  "party.just_us_off": "Show the QR codes, party name and tips",
+  "party.just_us_on": "Just us: hide the QR codes, party name and tips",
   "party.link_copy_fail": "Failed to copy link",
   "party.link_copy_success": "Link copied!",
   "party.more_share_options": "More sharing options",

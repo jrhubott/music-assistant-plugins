@@ -108,6 +108,7 @@ CONF_PARTY_LYRICS_DELAY = "lyrics_delay"
 CONF_PARTY_WORD_HIGHLIGHT = "word_highlight"
 # Anti burn-in
 CONF_ANTI_BURN_IN = "anti_burn_in"
+CONF_JUST_US = "just_us"
 # Custom party settings
 CONF_PARTY_NAME = "party_name"
 CONF_PARTY_QR_TEXT = "qr_text"
@@ -276,6 +277,8 @@ class PartyConfig(DataClassDictMixin):
     show_request_animations: bool = False
     show_tips: bool = False
     show_copy_link: bool = True
+    # Leave out the QR codes, the party name and the tips
+    just_us: bool = False
     # Whether a host can unlock the host tools with the PIN
     host_controls_enabled: bool = False
 
@@ -289,6 +292,12 @@ class HousePartyPlugin(PluginProvider):
         tv_url = await self._get_tv_url()
 
         return (
+            ConfigEntry(
+                key=CONF_JUST_US,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=False,
+                immediate_apply=True,
+            ),
             ConfigEntry(
                 key=CONF_PARTY_MODE,
                 type=ConfigEntryType.STRING,
@@ -732,6 +741,11 @@ class HousePartyPlugin(PluginProvider):
                 "house_party/config", self.get_party_config, required_scope=Scope.PROVIDERS_READ
             )
         )
+        self._unregister_handles.append(
+            self.mass.register_api_command(
+                "house_party/just_us", self.set_just_us, required_scope=Scope.PROVIDERS_READ
+            )
+        )
         # Guest action commands - these are called by the guest frontend. Guests hold no
         # control scope, the handlers check guest access and the feature toggles.
         self._unregister_handles.append(
@@ -818,6 +832,14 @@ class HousePartyPlugin(PluginProvider):
                 self.mass.subscribe(self._on_queue_updated, EventType.QUEUE_UPDATED)
             )
         await switch_off_party(self.mass, self.instance_id, self.logger)
+
+    async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
+        """Apply changed settings; Just Us Mode alone goes on with the running party."""
+        if changed_keys != {f"values/{CONF_JUST_US}"}:
+            await super().update_config(config, changed_keys)
+            return
+        self.config = config
+        self._signal_config_updated()
 
     async def handle_page_request(self, request: web.Request, path: str) -> web.StreamResponse:
         """
@@ -915,14 +937,29 @@ class HousePartyPlugin(PluginProvider):
         :returns: The network, or None when none is set or guest access is disabled.
         :raises InsufficientPermissions: When a party guest asks for it.
         """
-        user = get_current_user()
-        if user is None or (user.role == UserRole.GUEST and user.username != SCREEN_USERNAME):
-            raise InsufficientPermissions("Guests cannot read the Wi-Fi details")
+        self._refuse_guests("Guests cannot read the Wi-Fi details")
         name = str(self.config.get_value(CONF_PARTY_WIFI_NAME) or "").strip()
         if not name or not self.config.get_value(CONF_ENABLE_GUEST_ACCESS):
             return None
         password = str(self.config.get_value(CONF_PARTY_WIFI_PASSWORD) or "")
         return PartyWifi(name=name, qr_data=self._wifi_qr_data(name, password))
+
+    async def set_just_us(self, enabled: bool) -> None:
+        """
+        Switch Just Us Mode, which leaves everything for guests off the party screen.
+
+        The party goes on: guests that joined can still request songs. The party screen may
+        switch it, although its account can change nothing else.
+
+        :param enabled: Whether to leave out the QR codes, the party name and the tips.
+        :raises InsufficientPermissions: When a party guest asks for it.
+        """
+        self._refuse_guests("Guests cannot change the party screen")
+        # also updates self.config; a normal save needs the rights to manage plugins
+        self.mass.config.set_raw_provider_config_value(
+            self.instance_id, CONF_JUST_US, value=bool(enabled)
+        )
+        self._signal_config_updated()
 
     async def get_party_player(self) -> str | None:
         """
@@ -1020,6 +1057,7 @@ class HousePartyPlugin(PluginProvider):
             show_request_animations=bool(self.config.get_value(CONF_SHOW_REQUEST_ANIMATIONS)),
             show_tips=bool(self.config.get_value(CONF_SHOW_TIPS)),
             show_copy_link=bool(self.config.get_value(CONF_SHOW_COPY_LINK)),
+            just_us=bool(self.config.get_value(CONF_JUST_US)),
             host_controls_enabled=self._host_pin() is not None,
         )
 
@@ -1943,6 +1981,17 @@ class HousePartyPlugin(PluginProvider):
         return {"success": True}
 
     # ==================== Helper Methods ====================
+
+    @staticmethod
+    def _refuse_guests(message: str) -> None:
+        """Raise unless the party screen or a signed-in user asks."""
+        user = get_current_user()
+        if user is None or (user.role == UserRole.GUEST and user.username != SCREEN_USERNAME):
+            raise InsufficientPermissions(message)
+
+    def _signal_config_updated(self) -> None:
+        """Tell the pages to read the party config again."""
+        self.signal_provider_event({"event": "config_updated"})
 
     async def _add_to_priority_section(
         self, queue_id: str, uri: str, extra_attributes: dict[str, Any]

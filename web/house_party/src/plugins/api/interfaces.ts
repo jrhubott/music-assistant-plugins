@@ -2557,6 +2557,8 @@ export interface PartyConfig {
   show_request_animations: boolean;
   show_tips: boolean;
   show_copy_link: boolean;
+  // Leaves the QR codes, the party name and the tips off the party screen
+  just_us?: boolean;
   host_controls_enabled?: boolean;
 }
 
@@ -2579,6 +2581,7 @@ export type PartyProviderEvent =
   | { event: "leaderboard_updated"; leaderboard: PartyLeaderboardEntry[] }
   | { event: "host_message"; message: string }
   | { event: "tokens_updated" }
+  | { event: "config_updated" }
   | {
       event: "guest_request";
       queue_item_id: string;

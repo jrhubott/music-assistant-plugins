@@ -1,5 +1,6 @@
 """The plugin in a real server: what it takes over from Party, its links and its pages."""
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -8,10 +9,13 @@ from urllib.parse import urljoin
 
 import aiohttp
 import pytest
+from music_assistant_models.auth import User
 from music_assistant_models.config_entries import ConfigActionResult
-from music_assistant_models.enums import ConfigEntryType
+from music_assistant_models.enums import ConfigEntryType, EventType
+from music_assistant_models.errors import InsufficientPermissions
 
-from house_party.links import build_guest_url, build_tv_url
+from house_party.links import SCREEN_USERNAME, build_guest_url, build_tv_url
+from music_assistant.controllers.webserver.helpers.auth_middleware import user_auth_context
 from music_assistant.helpers.guest_access import get_or_create_guest_user
 from music_assistant.mass import MusicAssistant
 from music_assistant.models.plugin import PluginProvider
@@ -168,6 +172,44 @@ def test_urls(external: str | None) -> None:
     base = external or mass.webserver.base_url
     assert build_guest_url(mass, "ABC") == f"{base}/house_party/guest?join=ABC"
     assert build_tv_url(mass, "ABC") == "http://192.0.2.10:8095/house_party/screen?tv=ABC"
+
+
+async def test_just_us_mode_goes_on_with_the_party(mass: MusicAssistant) -> None:
+    provider = await _start(mass)
+    read_config: Any = mass.command_handlers["house_party/config"].target
+    set_just_us: Any = mass.command_handlers["house_party/just_us"].target
+    events: list[Any] = []
+    mass.subscribe(lambda event: events.append(event.data), EventType.PROVIDER_EVENT)
+
+    async def is_on() -> bool:
+        """Return what the pages are told, and check that it is stored too."""
+        config = await read_config()
+        assert _values(mass, DOMAIN).get("just_us", False) is config.just_us
+        return bool(config.just_us)
+
+    async def switch(user: User | None, *, enabled: bool) -> None:
+        with user_auth_context(user):
+            await set_just_us(enabled)
+
+    screen = await get_or_create_guest_user(mass, SCREEN_USERNAME, "Screen")
+    guest = await get_or_create_guest_user(mass, "party_guest", "Guest")
+    assert not await is_on()
+    # the party screen has only the account of a guest
+    await switch(screen, enabled=True)
+    assert await is_on()
+    for refused in (guest, None):
+        with pytest.raises(InsufficientPermissions):
+            await switch(refused, enabled=False)
+    assert await is_on()
+
+    await mass.config.save_provider_config(DOMAIN, {"just_us": False}, DOMAIN)
+    assert not await is_on()
+    await _settle(mass)
+    # the same party: a reload would forget its guests
+    assert mass.get_provider(DOMAIN) is provider
+    assert f"load_provider_{DOMAIN}" not in mass._tracked_timers
+    await asyncio.sleep(0)
+    assert events == [{"event": "config_updated"}] * 2
 
 
 async def test_every_setting_has_its_text(mass: MusicAssistant) -> None:
