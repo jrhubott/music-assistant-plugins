@@ -20,10 +20,10 @@
       <div class="access-error">
         <Speaker :size="80" class="text-destructive" />
         <h2 class="access-error-title">
-          {{ $t("party.no_player_access") }}
+          {{ accessErrorTitle }}
         </h2>
         <p class="access-error-message">
-          {{ $t("party.no_player_access_detail") }}
+          {{ accessErrorDetail }}
         </p>
       </div>
     </div>
@@ -65,7 +65,7 @@
         <!-- Controls: opposite the party name -->
         <div class="flex items-center gap-2 shrink-0">
           <!-- Guest access badge sits ahead of the icon cluster -->
-          <template v-if="!isFullscreen && !justUs">
+          <template v-if="!isFullscreen && !justUs && !screenOptions.hideCodes">
             <Badge v-if="qrAvailable" variant="warning">
               <WifiIcon :size="11" />
               <span class="max-md:sr-only">
@@ -298,6 +298,7 @@ import { useAntiBurnIn } from "@/composables/party/useAntiBurnIn";
 import { usePartyConfig } from "@/composables/usePartyConfig";
 import { useReloadOnUpdate } from "@/composables/useReloadOnUpdate";
 import { partyTips } from "@/helpers/party_tips";
+import { findPlayer, followGroup } from "@/helpers/screen_player";
 import {
   type ImageColorPalette,
   getMediaItemImage,
@@ -313,6 +314,7 @@ import {
   type QueueItem,
   type Track,
 } from "@/plugins/api/interfaces";
+import { screenOptions } from "@/plugins/location";
 import { store } from "@/plugins/store";
 import {
   House,
@@ -340,7 +342,11 @@ useReloadOnUpdate();
 // belongs to is gone before it acts on a result.
 let unmounted = false;
 
+const { player: screenPlayer } = screenOptions;
+
 const refreshPartyPlayer = async () => {
+  // the link of this screen names its player
+  if (screenPlayer) return;
   let partyPlayerId: string | null;
   try {
     partyPlayerId = await api.sendCommand<string | null>("house_party/player");
@@ -362,12 +368,24 @@ const refreshPartyPlayer = async () => {
   }
 };
 
+// The player that the link names, or its group while it plays in one. It can join
+// or leave a group, or show up after the server has started.
+const linkedPlayer = computed(() => {
+  if (!screenPlayer) return undefined;
+  const player = findPlayer(api.players, screenPlayer);
+  return player && followGroup(api.players, player);
+});
+
 const qrAvailable = ref(true); // Optimistic default; PartyQR emits false if guest access disabled
 // Just Us Mode leaves everything for guests off the screen
 const justUs = computed(() => partyConfig.value?.just_us ?? false);
 // Not before the config is there, or the codes would flash up in Just Us Mode
 const codesShown = computed(
-  () => qrAvailable.value && configLoaded.value && !justUs.value,
+  () =>
+    qrAvailable.value &&
+    configLoaded.value &&
+    !justUs.value &&
+    !screenOptions.hideCodes,
 );
 const displayLyrics = computed(() => karaokeMode.value); // Lyrics shown whenever karaoke mode is on
 const joinUrl = ref("");
@@ -390,6 +408,28 @@ const lyricsOffset = computed(() => {
 });
 const antiBurnIn = ref(false);
 const accessError = ref("");
+const accessErrorTitle = computed(() =>
+  screenPlayer
+    ? $t("party.player_not_found", { player: screenPlayer })
+    : $t("party.no_player_access"),
+);
+const accessErrorDetail = computed(() =>
+  $t(
+    screenPlayer
+      ? "party.player_not_found_detail"
+      : "party.no_player_access_detail",
+  ),
+);
+if (screenPlayer) {
+  watch(
+    () => linkedPlayer.value?.player_id,
+    (playerId) => {
+      store.activePlayerId = playerId;
+      accessError.value = playerId ? "" : "not_found";
+    },
+    { immediate: true },
+  );
+}
 // Badge colors (hex values from config)
 const requestBadgeColor = ref("");
 const boostBadgeColor = ref("");
@@ -416,14 +456,16 @@ const qrDarkColor = computed(() =>
   useLightChrome.value ? "#FFFFFF" : "#000000",
 );
 
-const partyName = computed(() =>
-  justUs.value ? null : (partyConfig.value?.party_name ?? null),
+const partyName = computed(
+  () =>
+    screenOptions.title ??
+    (justUs.value ? null : (partyConfig.value?.party_name ?? null)),
 );
 const hideBackButton = computed(
   () => partyConfig.value?.hide_back_button ?? false,
 );
 // The button is there only while someone is at the screen, and not where guests
-// can reach it.
+// can reach it. A screen without guests would not show what it does.
 const JUST_US_BUTTON_MS = 5000;
 const { idle: nobodyThere } = useIdle(JUST_US_BUTTON_MS, {
   initialState: true,
@@ -431,7 +473,11 @@ const { idle: nobodyThere } = useIdle(JUST_US_BUTTON_MS, {
   listenForVisibilityChange: false,
 });
 const showJustUsButton = computed(
-  () => !!partyConfig.value && !hideBackButton.value && !nobodyThere.value,
+  () =>
+    !!partyConfig.value &&
+    !hideBackButton.value &&
+    !screenOptions.hideGuests &&
+    !nobodyThere.value,
 );
 const justUsLabel = computed(() =>
   $t(justUs.value ? "party.just_us_off" : "party.just_us_on"),
@@ -636,12 +682,11 @@ const fetchQueueItems = async (force = false) => {
     return;
   }
 
+  const queueId = store.activePlayerQueue.queue_id;
   try {
-    const newItems = await api.getPlayerQueueItems(
-      store.activePlayerQueue.queue_id,
-      limit,
-      offset,
-    );
+    const newItems = await api.getPlayerQueueItems(queueId, limit, offset);
+    // the screen went on to another queue, which gets its own items
+    if (store.activePlayerQueue?.queue_id !== queueId) return;
 
     // Preserve object identity for items that haven't changed
     // This is critical for Vue's transition system to detect moves vs add/remove
@@ -810,6 +855,7 @@ onMounted(async () => {
   // Re-resolve party player when a different queue starts playing (auto mode)
   unsubscribers.push(
     api.subscribe(EventType.QUEUE_UPDATED, async (evt: EventMessage) => {
+      if (screenPlayer) return;
       if (evt.object_id !== store.activePlayerQueue?.queue_id) {
         const updatedQueue = api.queues[evt.object_id as string];
         if (updatedQueue?.state === PlaybackState.PLAYING) {
@@ -886,7 +932,8 @@ watch(partyConfig, (newConfig) => {
 watch(
   () => store.activePlayerQueue?.queue_id,
   () => {
-    fetchQueueItems();
+    // what is there belongs to the other queue
+    fetchQueueItems(true);
   },
 );
 

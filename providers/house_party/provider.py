@@ -2687,6 +2687,13 @@ class HousePartyPlugin(PluginProvider):
                 hidden=not has_link,
             ),
             ConfigEntry(
+                key="tv_link_options",
+                type=ConfigEntryType.LABEL,
+                required=False,
+                category=TV_LINK_CATEGORY,
+                hidden=not has_link,
+            ),
+            ConfigEntry(
                 key=ACTION_CREATE_TV_LINK,
                 type=ConfigEntryType.ACTION,
                 required=False,
