@@ -15,6 +15,20 @@ switches Party off. Party keeps its own settings and can be switched on again.
 - **Party screen:** open "House Party screen" in the menu of Music Assistant.
 - **TV or tablet:** create a TV link in the settings and open it in the browser on that screen. It
   keeps working until you revoke it. Anyone who has the link can see the screen.
+- **Several TVs:** all can use the same link. Add options to its end to make a screen differ from the
+  settings, such as `&player=Family%20Room&karaoke=on`:
+
+  | Option | On that screen |
+  |---|---|
+  | `player=Kitchen` | Shows this player, by its name or id, or its group while it is in one |
+  | `karaoke=on` or `off` | Shows the lyrics, or the queue |
+  | `lyrics_delay=300` | Delays the lyrics, from -5000 to 5000 milliseconds |
+  | `burn_in=on` or `off` | Protects the screen against burn-in, or does not |
+  | `title=Kitchen` | Shows this at the top instead of the party name |
+  | `codes=off` | Hides the QR codes and the tips |
+  | `guests=off` | Hides everything from guests as well: names, shout-outs, reactions, requests, skip votes and the Top DJs |
+
+  Guests always request songs for the player of the party, also on a screen that shows another one.
 - **Guests:** switch on guest access. The party screen then shows the QR code, and one for the
   guest Wi-Fi above it when you fill that in. In karaoke mode the two are in opposite corners, and
   the party code takes turns with the Top DJs. Switching guest access off ends the party.

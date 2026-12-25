@@ -787,6 +787,7 @@ KIOSK_URL = "http://192.168.1.10:8095?dashboard=ABCD1234&path=%2Fparty&kiosk=1"
 KIOSK_ENTRY_KEYS = (
     "tv_link_note",
     "tv_link_url",
+    "tv_link_options",
     ACTION_CREATE_TV_LINK,
     ACTION_REPLACE_TV_LINK,
     ACTION_REVOKE_TV_LINK,
@@ -796,7 +797,7 @@ KIOSK_ENTRY_KEYS = (
 @pytest.mark.parametrize("tv_url", [None, KIOSK_URL])
 @pytest.mark.asyncio
 async def test_get_config_entries_shows_the_tv_link(tv_url: str | None) -> None:
-    """Without a TV link only the note and create button show; with one, its URL and buttons."""
+    """Without a TV link only the note and create button show; with one, its URL, options and buttons."""
     plugin = _create_config_entries_plugin(guest_access_enabled=False, tv_url=tv_url)
 
     by_key = {entry.key: entry for entry in await plugin.get_config_entries()}
@@ -805,7 +806,12 @@ async def test_get_config_entries_shows_the_tv_link(tv_url: str | None) -> None:
     if tv_url is None:
         assert visible == {"tv_link_note", ACTION_CREATE_TV_LINK}
     else:
-        assert visible == {"tv_link_url", ACTION_REPLACE_TV_LINK, ACTION_REVOKE_TV_LINK}
+        assert visible == {
+            "tv_link_url",
+            "tv_link_options",
+            ACTION_REPLACE_TV_LINK,
+            ACTION_REVOKE_TV_LINK,
+        }
         assert by_key["tv_link_url"].translation_params == [tv_url]
 
 

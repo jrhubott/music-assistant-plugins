@@ -12,6 +12,8 @@ import {
   type PartyConfig,
   type PartyProviderEvent,
 } from "@/plugins/api/interfaces";
+import { applyScreenOptions } from "@/helpers/screen_options";
+import { screenOptions } from "@/plugins/location";
 import { store } from "@/plugins/store";
 
 const config = ref<PartyConfig | null>(null);
@@ -40,9 +42,9 @@ async function fetchConfig(force = false): Promise<PartyConfig | null> {
       const result = (await api.sendCommand(
         "house_party/config",
       )) as PartyConfig;
-      config.value = result;
+      config.value = applyScreenOptions(result, screenOptions);
       loaded.value = true;
-      return result;
+      return config.value;
     } catch {
       config.value = null;
       loaded.value = true;

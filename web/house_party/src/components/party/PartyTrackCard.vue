@@ -100,6 +100,7 @@ import MediaItemThumb from "@/components/MediaItemThumb.vue";
 import NowPlayingBadge from "@/components/NowPlayingBadge.vue";
 import PartySkipMeter from "@/components/party/PartySkipMeter.vue";
 import { usePartyConfig } from "@/composables/usePartyConfig";
+import { screenOptions } from "@/plugins/location";
 import { resolveActiveElapsedTime } from "@/helpers/activeElapsedTime";
 import { cn } from "@/lib/utils";
 import type { QueueItem } from "@/plugins/api/interfaces";
@@ -178,9 +179,11 @@ onUnmounted(() => {
 });
 
 // Check if this is a guest request (party sets party_guest=true)
-const isGuestRequest = computed(() => {
-  return props.queueItem?.extra_attributes?.party_guest === true;
-});
+const isGuestRequest = computed(
+  () =>
+    !screenOptions.hideGuests &&
+    props.queueItem?.extra_attributes?.party_guest === true,
+);
 
 // Check if this was added via "Boost" (party sets party_boosted=true)
 const isBoost = computed(() => {

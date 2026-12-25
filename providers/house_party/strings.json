@@ -138,6 +138,9 @@
     "tv_link_url": {
       "label": "Open this link in the browser on the TV. Anyone who has it can view the party screen until you revoke it: {0}"
     },
+    "tv_link_options": {
+      "label": "**Options for one screen.** Add any of these to the end of the link. What you leave out follows the settings.\n\n- `&player=Kitchen` shows another player than that of the party, and its group while it is in one. For a space, type `%20`, as in `Family%20Room`.\n- `&karaoke=on` or `off` shows the lyrics, or the queue.\n- `&lyrics_delay=300` delays the lyrics by that many milliseconds, from -5000 to 5000.\n- `&burn_in=on` or `off` protects the screen against burn-in, or does not.\n- `&title=Kitchen` shows this at the top instead of the party name.\n- `&codes=off` hides the QR codes and the tips.\n- `&guests=off` hides everything from guests as well: names, shout-outs, reactions, requests, skip votes and the Top DJs.\n\nGuests always request songs for the player of the party, also on a screen that shows another one."
+    },
     "create_tv_link": {
       "label": "Create TV link"
     },

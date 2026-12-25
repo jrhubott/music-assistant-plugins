@@ -155,6 +155,8 @@
   "party.new_request_anonymous": "New request",
   "party.no_player_access": "Player Not Accessible",
   "party.no_player_access_detail": "You do not have access to the configured player. Please contact the admin.",
+  "party.player_not_found": "Player \"{player}\" Not Found",
+  "party.player_not_found_detail": "The link of this screen names a player that is not there. Check its name, and that it is switched on in Music Assistant.",
   "party.nothing_playing": "Nothing Playing Right Now",
   "party.qr_default_text": "Scan the QR code to join the party!",
   "party.qr_failed": "Failed to generate QR code",

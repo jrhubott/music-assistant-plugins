@@ -5,6 +5,8 @@
  * every address is worked out from the page's own.
  */
 
+import { readScreenOptions } from "@/helpers/screen_options";
+
 const ROUTE = "/house_party/";
 
 const { origin, pathname } = window.location;
@@ -20,3 +22,8 @@ export const serverSocketUrl = serverUrl.replace(/^http/, "ws");
 export const page: "guest" | "screen" = pathname.endsWith("/screen")
   ? "screen"
   : "guest";
+
+/** What the link sets for this screen alone. */
+export const screenOptions = readScreenOptions(
+  page === "screen" ? window.location.search : "",
+);
